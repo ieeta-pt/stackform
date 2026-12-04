@@ -383,6 +383,7 @@ access:
 AccessRule ::= {
   given?: GivenBindings,
   when?: WhenExpression | [WhenExpression, ...],
+  role?: String,
   then?: "allow" | "deny",
   reason?: String,
   bind?: SymbolBinding
@@ -396,9 +397,8 @@ returns 403. When no rule matches, an anonymous caller gets 401 and a signed-in
 one gets 403. A non-public route answers 401 to a request whose token or
 password does not authenticate.
 
-To require a role together with a condition, keep the role in an `enum` field
-of the identity record named by `entities.<entity>.auth.roles` and test it in
-`when:`, for example `principal.record.role in ['editor', 'admin']`.
+`role:` requires the principal bound in `given:` to hold that role, so a role
+composes with `when:` and `bind:`. See [Access-rule `role:`](access-role.md).
 
 `reason:` supplies the safe 403 detail; see
 [Explainable access denials](access-reason.md). To fix the value of
@@ -652,6 +652,7 @@ fields hold upload metadata, so they cannot be compared in `when:` or `where`.
 | `ACCESS_UNKNOWN_ENTITY` | An identity or scoped-role form names an undeclared auth entity. |
 | `ACCESS_NO_AUTH_ENTITY` | A bare role is used without any auth entity. |
 | `ACCESS_AMBIGUOUS_ROLE` | A bare role is used with multiple auth entities. |
+| `ACCESS_ROLE_WITHOUT_IDENTITY` | A rule declares `role:` but its `given:` binds no identity. |
 | `ACCESS_RULE_INVALID` | An access list/rule has an invalid shape or unsafe combination. |
 | `WHEN_EXPR_INVALID` | A `when:` expression is empty or has trailing tokens. |
 | `WHEN_OPERAND_MISSING` | An operator has no following operand. |

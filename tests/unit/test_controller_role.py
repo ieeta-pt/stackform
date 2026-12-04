@@ -1,7 +1,7 @@
 """Tests for role requirements and where-bound records in access rules.
 
-Roles are granted through the ``<entity>:<role>`` shorthand; a long-form rule
-carries no ``role:`` key and is rejected by the schema.
+Roles are required through the ``<entity>:<role>`` shorthand or, in 0.3, a long-form
+rule's ``role:`` key, which composes with ``given:``, ``when:`` and ``bind:``.
 """
 
 import pytest
@@ -77,25 +77,64 @@ _SPEC = """
 """
 
 
-@pytest.mark.parametrize("version", ["0.2", "0.3"])
-def test_long_form_role_rejected_by_schema(tmp_path, version):
+def _with_role(role: str) -> dict:
     spec = yaml.safe_load(_SPEC)
-    spec["version"] = version
-    rule = spec["controllers"]["posts"]["routes"]["listScoped"]["access"][0]
-    rule["role"] = "org-admin"
-    if version == "0.2":
-        spec["services"]["listPosts"].pop("input")
-        spec["services"]["listPosts"].pop("with")
-        rule.pop("bind")
+    spec["controllers"]["posts"]["routes"]["listScoped"]["access"][0]["role"] = role
+    return spec
+
+
+def _load(tmp_path, spec: dict):
     path = tmp_path / "api.yaml"
     path.write_text(yaml.safe_dump(spec))
+    return load_and_generate_ir(path)
 
+
+def _error_codes(tmp_path, spec: dict) -> list[str]:
     with pytest.raises(ConfigErrors) as exc_info:
-        load_and_generate_ir(path)
+        _load(tmp_path, spec)
+    return [error.code for error in exc_info.value.errors]
 
-    assert [(error.code, "'role' was unexpected" in error.message) for error in exc_info.value.errors] == [
-        ("SCHEMA_VALIDATION_ERROR", True)
-    ]
+
+def test_long_form_role_reaches_the_ir_alongside_bind(tmp_path):
+    rule = _load(tmp_path, _with_role("org-admin")).ir.routes[0].access_rules[0]
+
+    assert (rule.principal, rule.required_role, set(rule.bind)) == (
+        "identity:users", "org-admin", {"organizationId"}
+    )
+
+
+def test_long_form_role_rejected_by_the_0_2_schema(tmp_path):
+    spec = _with_role("org-admin")
+    spec["version"] = "0.2"
+    spec["services"]["listPosts"].pop("input")
+    spec["services"]["listPosts"].pop("with")
+    spec["controllers"]["posts"]["routes"]["listScoped"]["access"][0].pop("bind")
+
+    assert _error_codes(tmp_path, spec) == ["SCHEMA_VALIDATION_ERROR"]
+
+
+def test_long_form_role_requires_an_identity_binding(tmp_path):
+    spec = _with_role("org-admin")
+    rule = spec["controllers"]["posts"]["routes"]["listScoped"]["access"][0]
+    rule["given"] = {"req": "request"}
+    rule.pop("bind")
+
+    assert "ACCESS_ROLE_WITHOUT_IDENTITY" in _error_codes(tmp_path, spec)
+
+
+def test_undeclared_long_form_role_is_rejected():
+    errors = validate_spec_access(_with_role("ghost-admin"))
+
+    assert [(error.code, "ghost-admin" in error.message) for error in errors] == [("ACCESS_RULE_INVALID", True)]
+
+
+def test_rules_differing_only_in_role_are_not_contradictory():
+    spec = _with_role("org-admin")
+    spec["entities"]["user"]["fields"]["roles"]["values"].append("auditor")
+    rules = spec["controllers"]["posts"]["routes"]["listScoped"]["access"]
+    rules.append({**rules[0], "role": "auditor", "then": "deny"})
+
+    assert validate_spec_access(spec) == []
 
 
 def test_where_bound_document_is_available_to_create_rule():

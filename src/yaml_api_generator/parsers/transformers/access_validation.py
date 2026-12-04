@@ -243,7 +243,7 @@ def _check_rule_list(
         ))
         return
 
-    seen: dict[tuple[str, Any], str] = {}
+    seen: dict[Any, str] = {}
     for index, item in enumerate(access):
         item_path = f"{path}[{index}]"
         if isinstance(item, str):
@@ -271,7 +271,13 @@ def _check_rule_list(
                  and v.startswith("identity:")),
                 "",
             )
-            _track_contradiction((principal, expr), effect, item_path, seen, errors)
+            role = item.get("role")
+            if isinstance(role, str) and principal:
+                _check_role_declared(
+                    role, principal.removeprefix("identity:"), declared_roles,
+                    f"{item_path}.role", errors,
+                )
+            _track_contradiction((principal, role, expr), effect, item_path, seen, errors)
 
 
 def _track_contradiction(

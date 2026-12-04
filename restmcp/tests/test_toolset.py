@@ -149,6 +149,12 @@ async def test_paging_arguments_reach_the_query(
     assert dict(upstream.requests[0].url.params) == query
 
 
+async def test_paths_keep_their_query_beside_paging_arguments(upstream: Upstream) -> None:
+    items = Resource("items", "Items.", path="/items/?kind={kind}", paging=Paging("offset", 50, 200))
+    await toolset(upstream, items)["list_items"](kind="a&b")
+    assert dict(upstream.requests[0].url.params) == {"kind": "a&b", "limit": "50", "offset": "0"}
+
+
 @pytest.mark.parametrize(
     ("paging", "properties"),
     [

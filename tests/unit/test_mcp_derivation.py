@@ -89,6 +89,45 @@ def test_tools_keep_the_spec_placeholders_and_paging():
     assert [key.field for key in risks.list_route.pagination.sort] == ["title", "id"]
 
 
+QUERIES_BY_RISK = {
+    "find": {"filter": {"riskId": "$riskId"}},
+    "aggregate": {"pipeline": [{"$match": {"riskId": "$riskId"}}]},
+}
+
+
+@pytest.mark.parametrize("command", QUERIES_BY_RISK)
+def test_query_answering_every_matching_row_serves_the_list_tool(command):
+    def list_through_a_query(spec):
+        spec["repositories"]["assessments"]["operations"] = {
+            "listForRisk": {"query": {"command": command, **QUERIES_BY_RISK[command]}}
+        }
+        spec["services"]["riskAssessments"] = {
+            "repository": "assessments",
+            "operation": "listForRisk",
+            "input": {"riskId": "string"},
+            "with": {"riskId": "$riskId"},
+        }
+        _controllers(spec)["riskAssessments"]["routes"]["list"]["service"] = "riskAssessments"
+
+    _, assessments = _ir(list_through_a_query).mcp.tools
+
+    assert (assessments.list_route.operation, assessments.list_route.path) == (
+        "listForRisk",
+        "/api/v1/risks/{riskId}/assessments",
+    )
+
+
+def test_query_answering_one_row_serves_no_list_tool():
+    def get_through_a_query(spec):
+        spec["repositories"]["assessments"]["operations"] = {"latest": {"query": {"command": "findOne", "filter": {}}}}
+        spec["services"]["latestAssessment"] = {"repository": "assessments", "operation": "latest"}
+        _controllers(spec)["riskAssessments"]["routes"]["list"]["service"] = "latestAssessment"
+
+    _, assessments = _ir(get_through_a_query).mcp.tools
+
+    assert assessments.list_route is None
+
+
 def test_keyset_paging_reaches_the_tool():
     *_, audit_logs = _ir(lambda spec: _controllers(spec)["auditLogs"].pop("mcp")).mcp.tools
 

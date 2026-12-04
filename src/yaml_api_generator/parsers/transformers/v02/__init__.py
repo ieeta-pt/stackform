@@ -151,7 +151,7 @@ class V02Transformer:
         prefix = api_prefix(api_data)
         bulk_routes, bulk_route_errors = self._bulk.derive(controllers_data, routes, collections, prefix)
         mcp, mcp_errors = self._mcp.derive(
-            resolved.get("mcp"), controllers_data, routes, bulk_routes, collections,
+            resolved.get("mcp"), controllers_data, routes, bulk_routes, collections, repositories,
             mcp_extend, prefix,
         )
         if file_route_errors or bulk_route_errors or mcp_errors:

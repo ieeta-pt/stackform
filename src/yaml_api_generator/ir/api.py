@@ -117,6 +117,13 @@ class IROperation:
     query: dict | None = None
     handler: str | None = None
 
+    _LISTING_COMMANDS: ClassVar[frozenset[str]] = frozenset({"find", "aggregate"})
+
+    @property
+    def lists(self) -> bool:
+        """Whether the operation runs a query answering with every row it matches."""
+        return self.handler is None and (self.query or {}).get("command") in self._LISTING_COMMANDS
+
 
 @dataclass(frozen=True)
 class IRRepository:

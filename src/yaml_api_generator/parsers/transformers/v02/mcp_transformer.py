@@ -12,7 +12,14 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import Any
 
-from yaml_api_generator.ir import IRBulkRoute, IRCollection, IRMcp, IRMcpTool, IRRoute
+from yaml_api_generator.ir import (
+    IRBulkRoute,
+    IRCollection,
+    IRMcp,
+    IRMcpTool,
+    IRRoute,
+    IRVendoredImport,
+)
 from yaml_api_generator.parsers.errors import ConfigError
 from yaml_api_generator.utils.strings import to_snake_case
 
@@ -30,7 +37,7 @@ class McpTransformer:
         routes: list[IRRoute],
         bulk_routes: tuple[IRBulkRoute, ...],
         collections: dict[str, IRCollection],
-        imports: dict[str, Any],
+        extend: IRVendoredImport | None,
         prefix: str,
     ) -> tuple[IRMcp | None, list[ConfigError]]:
         if config is None:
@@ -47,9 +54,9 @@ class McpTransformer:
         errors = [
             *(error for controller in exposed for error in controller.errors(declared, collections)),
             *_collisions(tools),
-            *_unknown_extend(config.get("extend"), imports),
+            *_unknown_extend(config.get("extend"), extend),
         ]
-        return IRMcp(**config, tools=tools), errors
+        return IRMcp(**config | {"extend": extend}, tools=tools), errors
 
 
 @dataclass(frozen=True)
@@ -188,9 +195,12 @@ class _Controller:
             elif not _interchangeable(self.list_route, target.list_route, collections):
                 yield ConfigError(
                     code="MCP_FALLBACK_MISMATCH",
-                    message=f"Fallback '{name}' does not list the records of '{self.name}' under the same path placeholders",
+                    message=(
+                        f"Fallback '{name}' does not list the records of '{self.name}' "
+                        "under the same path placeholders and pagination"
+                    ),
                     path=location,
-                    hint="Fall back only to a list route of the same entity taking the same placeholders",
+                    hint="Fall back only to a list route of the same entity taking the same placeholders and pagination",
                 )
         if self.name in _reachable(self.name, declared):
             yield ConfigError(
@@ -218,6 +228,7 @@ def _interchangeable(route: IRRoute | None, fallback: IRRoute, collections: dict
         route is not None
         and _entity(route, collections) == _entity(fallback, collections)
         and set(route.path_params) == set(fallback.path_params)
+        and route.pagination == fallback.pagination
     )
 
 
@@ -245,8 +256,8 @@ def _collisions(tools: tuple[IRMcpTool, ...]) -> Iterator[ConfigError]:
             )
 
 
-def _unknown_extend(alias: str | None, imports: dict[str, Any]) -> Iterator[ConfigError]:
-    if alias is not None and alias not in imports:
+def _unknown_extend(alias: str | None, extend: IRVendoredImport | None) -> Iterator[ConfigError]:
+    if alias is not None and extend is None:
         yield ConfigError(
             code="MCP_EXTEND_UNKNOWN_IMPORT",
             message=f"mcp.extend names '{alias}', which is no imports alias",

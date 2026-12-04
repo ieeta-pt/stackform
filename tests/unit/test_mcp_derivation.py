@@ -43,7 +43,7 @@ def _summary(tool):
 def test_server_settings_come_from_the_root_block():
     mcp = _ir().mcp
 
-    assert (mcp.name, mcp.resource, mcp.scope, mcp.client, mcp.audience, mcp.port, mcp.writes, mcp.extend) == (
+    assert (mcp.name, mcp.resource, mcp.scope, mcp.client, mcp.audience, mcp.port, mcp.writes, mcp.extend.alias) == (
         "register",
         "https://register.example.com/mcp",
         "mcp:register",
@@ -117,6 +117,25 @@ def test_route_carries_its_controller():
     assert {route.controller for route in ir.routes if route.path == "/api/v1/me/risks"} == {"myRisks"}
 
 
+def test_extend_package_ships_with_the_mcp_server_only():
+    ir = _ir(lambda spec: spec["imports"]["extras"].update(requires=["cachetools>=5.5"]))
+
+    assert (ir.mcp.extend.package, ir.vendored_imports, ir.vendored_requirements) == ("mcp_ext", (), ())
+
+
+def test_handler_cannot_use_the_extend_package():
+    def handle_with_extras(spec):
+        spec["services"]["risks"]["handler"] = "extras.handle"
+
+    assert _errors(handle_with_extras) == [("IMPORT_UNDECLARED_PACKAGE", "services.risks.handler")]
+
+
+def test_extend_requirements_are_validated():
+    assert _errors(lambda spec: spec["imports"]["extras"].update(requires=["not a requirement"])) == [
+        ("IMPORT_REQUIRES_INVALID", "imports")
+    ]
+
+
 def test_spec_without_the_block_has_no_server():
     assert _ir(lambda spec: spec.pop("mcp")).mcp is None
 
@@ -143,6 +162,10 @@ def test_spec_without_the_block_has_no_server():
         ),
         (
             lambda spec: _hint(spec, "risks").update(fallback=["riskAssessments"]),
+            [("MCP_FALLBACK_MISMATCH", "controllers.risks.mcp.fallback")],
+        ),
+        (
+            lambda spec: _controllers(spec)["myRisks"]["routes"]["list"].pop("pagination"),
             [("MCP_FALLBACK_MISMATCH", "controllers.risks.mcp.fallback")],
         ),
         (
@@ -195,6 +218,7 @@ def test_spec_without_the_block_has_no_server():
         "fallback-unknown",
         "fallback-no-list",
         "fallback-mismatch",
+        "fallback-paging",
         "fallback-cycle",
         "collision",
         "ambiguous",

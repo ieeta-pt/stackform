@@ -1,6 +1,6 @@
 ---
 title: MCP server
-description: How the root mcp block and per-controller mcp hints describe an MCP server whose tools read and bulk-write through the REST API, the rules deriving each tool, and the validation errors.
+description: How the root mcp block and per-controller mcp hints describe an MCP server whose tools read and bulk-write through the REST API, the rules deriving each tool, the validation errors, and the mcp build target that generates the server.
 ---
 
 A root `mcp` block describes an MCP server for the API. Every tool call goes
@@ -62,7 +62,7 @@ controllers:
 | `false` | The controller is not exposed |
 | `description` | Tool description. The default is `"<Stem in words> visible to the caller."` |
 | `omit` | Entity fields stripped from every returned record |
-| `fallback` | Controllers whose list route is tried in order after the list route answers 403 |
+| `fallback` | Controllers whose list route is tried in order after the list route answers 403. Each must list the same entity with the same path placeholders and pagination, because the tool sends every path the same paging arguments |
 | `name` | Tool name stem. The default is the controller name in snake_case |
 
 Routes have no `mcp` key: a tool maps to one controller, and the rules below
@@ -83,8 +83,9 @@ Each controller not set to `mcp: false` is read in declaration order:
 4. **Names.** The tools are `list_<stem>`, `get_<stem>` and `bulk_<op>_<stem>`.
    Stems must be unique.
 5. **Arguments.** Path placeholders keep the spec's names (`riskId`, `id`).
-   Paging and sort arguments follow the route's [pagination](pagination.md); a
-   route without pagination takes none.
+   Paging arguments (`limit` plus `offset` or `after`) follow the route's
+   [pagination](pagination.md); the declared `sort` is the fixed server order.
+   A route without pagination takes none.
 6. **Bulk.** Every [bulk route](bulk.md) of the controller becomes a
    `bulk_<op>_<stem>` tool, registered only when `writes` is true and the
    runtime allows writes. Single-record create, update and delete routes are
@@ -94,6 +95,52 @@ Each controller not set to `mcp: false` is read in declaration order:
 
 A fallback controller is usually `mcp: false` itself: its list route serves the
 tool after a 403 instead of being a tool of its own.
+
+## Build target
+
+`stackform build api.yaml mcp -o ./target` writes the server as its own
+project. `all` writes it too when the spec declares `mcp:`; `mcp` without the
+block fails with `MCP_NOT_DECLARED`. The server talks HTTP to the API, so it
+works whichever `-t` backend serves the spec.
+
+```
+target/mcp/
+  pyproject.toml          # "<name>-mcp", depends on restmcp, script "<name>-mcp"
+  Dockerfile              # python:3.13-slim, uv sync --locked, non-root, EXPOSE <port>, CMD ["<name>-mcp"]
+  src/<name>_mcp/
+    product.py            # PRODUCT = Product(name=..., instructions=..., resources=(Resource(...), ...))
+    settings.py           # Settings(McpSettings), env prefix <NAME>_MCP_, defaults from the mcp block
+    __main__.py           # main(): serve(PRODUCT, Settings)
+    <extend package>/     # only with extend
+```
+
+The generated code is data: one `Product` holding a `Resource` per tool, with
+paths relative to the API prefix, so `<NAME>_MCP_API_URL` is the API URL
+including it, such as `http://localhost:8000/api/v1`. All behaviour lives in
+[restmcp](https://github.com/ieeta-pt/stackform/tree/main/restmcp), whose
+README lists the remaining settings and the tools each resource yields. With
+`writes: false`, resources carry no bulk writes whatever `ALLOW_WRITES` says.
+
+With `extend`, the vendored package must export `RESOURCES: tuple[Resource, ...]`
+and may export `TOOLS: tuple[Tool, ...]`. Its resources follow the derived
+ones, and its `requires` join the project's dependencies. The package ships
+with the MCP server only: the backend neither vendors it nor installs its
+`requires`, and no handler may name it.
+
+The image installs exactly what `uv.lock` pins, so lock the project once with
+`uv lock --project target/mcp` and keep the lockfile under version control.
+Rebuilding never touches it; after a change to the dependencies the image
+build fails until the lockfile is refreshed.
+
+`stackform run` does not serve the MCP server: it is a separate OAuth resource
+server that needs an authorization server and a token-exchange client. The dev
+loop runs both:
+
+```sh
+stackform run api.yaml
+stackform build api.yaml mcp -o ./target
+uv run --project target/mcp <name>-mcp
+```
 
 ## Validation errors
 
@@ -105,7 +152,7 @@ tool after a 403 instead of being a tool of its own.
 | `MCP_OMIT_UNKNOWN_FIELD` | An `omit` entry is not a field of the controller's entity |
 | `MCP_FALLBACK_UNKNOWN` | A `fallback` entry names no controller |
 | `MCP_FALLBACK_NO_LIST_ROUTE` | The fallback controller has no list route, or several and not exactly one on its base path |
-| `MCP_FALLBACK_MISMATCH` | The fallback lists another entity, takes other path placeholders, or the controller has no list route |
+| `MCP_FALLBACK_MISMATCH` | The fallback lists another entity, takes other path placeholders or pagination, or the controller has no list route |
 | `MCP_FALLBACK_CYCLE` | Following fallbacks leads back to the controller |
 | `MCP_TOOL_COLLISION` | Two controllers share a tool stem |
 | `MCP_EXTEND_UNKNOWN_IMPORT` | `extend` is not an `imports` alias |

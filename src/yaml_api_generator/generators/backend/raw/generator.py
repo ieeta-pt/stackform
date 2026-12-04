@@ -11,7 +11,8 @@ from yaml_api_generator.generators.backend.builders.settings_builder import buil
 from yaml_api_generator.ir import SECRET_FIELD
 from yaml_api_generator.parsers.transformers.provider_validation import reject_external_login
 from yaml_api_generator.utils.strings import to_pascal_case
-from ..base import SingleFileRenderConfig, template_environment
+from yaml_api_generator.generators.templating import template_environment
+from ..base import SingleFileRenderConfig
 from ..shared_layers import SharedLayersGenerator
 from ..utils import (
     find_identity,

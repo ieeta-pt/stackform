@@ -5,7 +5,8 @@ from jinja2 import Environment
 from yaml_api_generator.generators.backend.compile_context import CompileContext, IdentityCollectionDescriptor
 from yaml_api_generator.parsers.transformers.provider_validation import reject_external_login
 from yaml_api_generator.utils.strings import to_pascal_case
-from ..base import RenderConfig, SingleFileRenderConfig, template_environment
+from yaml_api_generator.generators.templating import template_environment
+from ..base import RenderConfig, SingleFileRenderConfig
 from ..shared_layers import SharedLayersGenerator
 from ..utils import (
     find_identity,

@@ -170,6 +170,11 @@ class IRApi:
     max_files: int | None = None
     security_headers: bool = True
 
+    @property
+    def prefix(self) -> str:
+        """The path every route of the API starts with."""
+        return f"{self.basePath}/{self.version}" if self.version else self.basePath
+
 
 @dataclass(frozen=True)
 class IRSession:
@@ -540,9 +545,13 @@ class IRMcp:
     port: int = 8000
     # Compile-time ceiling for bulk tools; the runtime must also allow writes.
     writes: bool = False
-    # Imports alias of a vendored package exporting extra resources and tools.
-    extend: str | None = None
+    # Vendored package exporting extra resources and tools; it ships with the MCP server only.
+    extend: IRVendoredImport | None = None
     tools: tuple[IRMcpTool, ...] = ()
+
+    @property
+    def vendored_imports(self) -> tuple[IRVendoredImport, ...]:
+        return (self.extend,) if self.extend else ()
 
 
 @dataclass(frozen=True)

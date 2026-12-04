@@ -443,10 +443,17 @@ class IRRoute:
     record_param: str | None = None
     # Path parameters naming fields of the collection: the route reaches only rows holding their values.
     scope: tuple[str, ...] = ()
+    # The controller declaring the route; None for a v0.1 collection route.
+    controller: str | None = None
 
     @property
     def path_params(self) -> list[str]:
         return _PATH_PARAM.findall(self.path)
+
+    @property
+    def collection_path(self) -> str:
+        """The path without a trailing record parameter."""
+        return self.path.removesuffix(f"/{{{self.record_param}}}") if self.record_param else self.path
 
     @property
     def admits_anonymous(self) -> bool:
@@ -505,6 +512,37 @@ class IRBulkRoute:
     @property
     def envelope_name(self) -> str:
         return f"Bulk{self.operation.capitalize()}{to_pascal_case(self.source.collection)}"
+
+
+@dataclass(frozen=True)
+class IRMcpTool:
+    controller: str
+    # Snake-case stem of the tool names: list_<name>, get_<name>, bulk_<op>_<name>.
+    name: str
+    description: str
+    list_route: IRRoute | None
+    get_route: IRRoute | None
+    # List routes of other controllers tried in order after the list route answers 403.
+    fallbacks: tuple[IRRoute, ...] = ()
+    # Fields stripped from every returned record.
+    omit: frozenset[str] = frozenset()
+    bulk: tuple[IRBulkRoute, ...] = ()
+
+
+@dataclass(frozen=True)
+class IRMcp:
+    name: str
+    resource: str
+    scope: str
+    client: str
+    audience: str
+    instructions: str = ""
+    port: int = 8000
+    # Compile-time ceiling for bulk tools; the runtime must also allow writes.
+    writes: bool = False
+    # Imports alias of a vendored package exporting extra resources and tools.
+    extend: str | None = None
+    tools: tuple[IRMcpTool, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -642,6 +680,7 @@ class IRDocument:
     default_file_store: str | None = None
     file_routes: tuple[IRFileRoute, ...] = ()
     bulk_routes: tuple[IRBulkRoute, ...] = ()
+    mcp: IRMcp | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

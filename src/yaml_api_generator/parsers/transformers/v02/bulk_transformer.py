@@ -105,19 +105,15 @@ class _BulkEntry:
         return ConfigError(code=code, message=f"Bulk '{self.op}': {reason}", path=self.location, hint=hint)
 
 
-def _record_suffix(route: IRRoute) -> str:
-    return f"/{{{route.record_param}}}" if route.record_param else ""
-
-
 def _supports(route: IRRoute, op: str, collection: IRCollection | None) -> bool:
     return (
         route.serves_crud
         and route.operation == op
         and collection is not None
         and not collection.files
-        and (op == "create" or (bool(route.record_param) and route.path.endswith(_record_suffix(route))))
+        and (op == "create" or route.collection_path != route.path)
     )
 
 
 def _bulk_path(source: IRRoute, op: str) -> str:
-    return f"{source.path.removesuffix(_record_suffix(source))}/bulk/{op}"
+    return f"{source.collection_path}/bulk/{op}"

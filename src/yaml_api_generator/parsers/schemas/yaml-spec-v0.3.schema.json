@@ -228,6 +228,9 @@
     },
     "session": {
       "$ref": "yaml-spec-v0.2.schema.json#/$defs/SessionConfig"
+    },
+    "mcp": {
+      "$ref": "#/$defs/McpConfig"
     }
   },
   "$defs": {
@@ -1124,6 +1127,17 @@
               "$ref": "#/$defs/BulkConfig"
             }
           }
+        },
+        "mcp": {
+          "description": "MCP tool hint: false keeps the controller off the MCP server.",
+          "oneOf": [
+            {
+              "const": false
+            },
+            {
+              "$ref": "#/$defs/McpControllerHint"
+            }
+          ]
         }
       },
       "if": {
@@ -1231,6 +1245,98 @@
         "not": { "const": "access" },
         "errorMessage": "a bulk route inherits the access of its source route: remove 'access' and restrict the source route instead"
       }
+    },
+    "McpConfig": {
+      "description": "MCP server over the API; every URL and id is a default the <NAME>_MCP_* environment overrides.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "resource",
+        "scope",
+        "client",
+        "audience"
+      ],
+      "properties": {
+        "name": {
+          "description": "Server name; the generated package is <name>_mcp.",
+          "$ref": "#/$defs/McpName"
+        },
+        "instructions": {
+          "description": "Server instructions shown to the model.",
+          "type": "string"
+        },
+        "resource": {
+          "description": "RFC 9728 protected resource URL.",
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https?://\\S+$"
+        },
+        "scope": {
+          "description": "Scope advertised in the protected resource metadata and required on incoming tokens.",
+          "type": "string",
+          "minLength": 1
+        },
+        "client": {
+          "description": "Confidential client that exchanges the caller's token for an API token.",
+          "type": "string",
+          "minLength": 1
+        },
+        "audience": {
+          "description": "Audience requested for the API token.",
+          "type": "string",
+          "minLength": 1
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "writes": {
+          "description": "Compile-time ceiling for bulk tools.",
+          "type": "boolean",
+          "default": false
+        },
+        "extend": {
+          "description": "imports alias of a package exporting extra RESOURCES and TOOLS.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "McpControllerHint": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "omit": {
+          "description": "Entity fields stripped from every returned record.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "fallback": {
+          "description": "Controllers whose list route is tried in order after a 403.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "name": {
+          "description": "Tool name stem; defaults to the controller name in snake_case.",
+          "$ref": "#/$defs/McpName"
+        }
+      }
+    },
+    "McpName": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
     },
     "PaginationConfig": {
       "description": "Controller pagination.",

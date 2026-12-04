@@ -1,0 +1,44 @@
+services:
+  app:
+    build: ./backend
+    environment:
+      - MONGO_URI=${MONGO_URI:-mongodb://mongodb:27017}
+      - MONGO_DB=${MONGO_DB:-trustrisk}
+      - PORT=${PORT:-8000}
+      - FRONTEND_URL=${FRONTEND_URL:-http://localhost}
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    env_file:
+      - .env
+    restart: unless-stopped
+    depends_on:
+      - mongodb
+
+  mongodb:
+    image: mongo:8
+    volumes:
+      - mongodb_data:/data/db
+    restart: unless-stopped
+
+
+  mcp:
+    build: ./mcp
+    environment:
+      - TRUSTRISK_MCP_API_URL=${TRUSTRISK_MCP_API_URL:-http://app:8000/api/v1}
+      - TRUSTRISK_MCP_RESOURCE_URL=${TRUSTRISK_MCP_RESOURCE_URL:-https://mcp.trustiant.example/trustrisk/mcp}
+      - TRUSTRISK_MCP_CLIENT_ID=${TRUSTRISK_MCP_CLIENT_ID:-trustrisk-mcp}
+      - TRUSTRISK_MCP_AUDIENCE=${TRUSTRISK_MCP_AUDIENCE:-trustrisk}
+      - TRUSTRISK_MCP_SCOPE=${TRUSTRISK_MCP_SCOPE:-mcp:trustrisk}
+      - TRUSTRISK_MCP_PORT=${TRUSTRISK_MCP_PORT:-8002}
+      - TRUSTRISK_MCP_ISSUER_URL=${TRUSTRISK_MCP_ISSUER_URL}
+      - TRUSTRISK_MCP_CLIENT_SECRET=${TRUSTRISK_MCP_CLIENT_SECRET}
+      - TRUSTRISK_MCP_ALLOW_WRITES
+    ports:
+      - "${TRUSTRISK_MCP_PORT:-8002}:${TRUSTRISK_MCP_PORT:-8002}"
+    depends_on:
+      - app
+    restart: unless-stopped
+
+
+volumes:
+  mongodb_data:

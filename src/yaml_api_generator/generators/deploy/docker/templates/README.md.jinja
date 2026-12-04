@@ -49,6 +49,9 @@ This will start:
 {% if ctx.has_frontend %}
 - Frontend on port 3000
 {% endif %}
+{% if ctx.mcp %}
+- MCP server on port {{ ctx.mcp.server.port }}
+{% endif %}
 {% for ds in ctx.local_datastores %}
 - {{ ds.service }} on internal network (not exposed externally)
 {% endfor %}
@@ -76,6 +79,17 @@ docker compose logs -f
   - API proxy: `/api` -> `http://app:{{ ctx.port }}`
 {% endif %}
 
+{% if ctx.mcp %}
+- **mcp**: MCP server reading the API with each caller's exchanged token
+  - Port: {{ ctx.mcp.server.port }}
+  - Built from: `mcp/`, locked once with `uv lock --project mcp`
+  - API: `{{ ctx.mcp.api_url }}`
+  - Client secret: the playbook reads `.secrets/{{ ctx.mcp.client_secret }}`; put the identity provider's secret there first, or a random one is generated
+  {% if ctx.mcp.server.writes %}
+  - Bulk writes: off until `{{ ctx.mcp.server.env_prefix }}ALLOW_WRITES=true`
+  {% endif %}
+
+{% endif %}
 {% for ds in ctx.local_datastores %}
 - **{{ ds.service }}**: {{ ds.type }} database (`{{ ds.image }}`)
   {% if ds.volume %}

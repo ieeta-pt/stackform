@@ -5,7 +5,14 @@ from sqlalchemy.engine import make_url
 from ...ir import IRDocument, IRMongo, IRPostgres
 from ..backend.builders import build_context
 from ..backend.builders.settings_builder import build_settings_fields
-from .context import DeployContext, DeployDatastore, DockerDeployContext, SystemdDeployContext
+from .context import (
+    DeployContext,
+    DeployDatastore,
+    DeployMcp,
+    DockerDeployContext,
+    SystemdDeployContext,
+    compose_environment,
+)
 from .file_deployments import build_file_deployments
 
 
@@ -46,23 +53,27 @@ def build_deploy_context(
 
     if deploy.runtime == "docker":
         image = deploy.docker.image if deploy.docker else None
-        secret_env_names = tuple(f.env_name for f in secret_fields)
+        mcp = DeployMcp(ir.mcp, f"http://app:{deploy.port}{ir.api.prefix}") if ir.mcp else None
+        mcp_env_vars = mcp.env_vars if mcp else {}
+        mcp_secrets = (mcp.client_secret,) if mcp else ()
+        secret_env_names = (*(f.env_name for f in secret_fields), *mcp_secrets)
         defaults = {
             **{key: value for source in (*datastores, *file_deployments) for key, value in source.app_env.items()},
             "PORT": str(deploy.port),
             "FRONTEND_URL": "http://localhost",
         }
-        app_environment = tuple(f"{key}=${{{key}:-{value}}}" for key, value in defaults.items()) + tuple(
-            f"{f.env_name}=${{{f.env_name}}}" for f in secret_fields if f.env_name not in defaults
+        app_environment = compose_environment(
+            defaults, (f.env_name for f in secret_fields if f.env_name not in defaults)
         )
         return DockerDeployContext(
-            **common,
+            **{**common, "env_vars": {**env_vars, **mcp_env_vars}},
             image=image,
             extra_services=deploy.extra_services,
             include=deploy.include,
             app_environment=app_environment,
             secret_env_names=secret_env_names,
             app_volumes=tuple(fd.volume for fd in file_deployments if fd.volume),
+            mcp=mcp,
         )
 
     if deploy.runtime == "systemd":

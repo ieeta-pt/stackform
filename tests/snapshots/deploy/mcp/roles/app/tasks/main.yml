@@ -1,0 +1,34 @@
+- name: Create app directory
+  file:
+    path: /opt/trustrisk
+    state: directory
+    mode: '0755'
+
+- name: Copy app files
+  synchronize:
+    src: "{{ playbook_dir }}/"
+    dest: /opt/trustrisk/
+    delete: true
+    rsync_opts:
+      - "--exclude=roles"
+      - "--exclude=playbook.yml"
+      - "--exclude=inventory.yml"
+
+- name: Generate deploy-time secrets
+  set_fact:
+    generated_secrets: "{{ generated_secrets | default({}) | combine({item: lookup('ansible.builtin.password', playbook_dir + '/.secrets/' + item + ' length=43 chars=ascii_letters,digits')}) }}"
+  loop:
+    - TRUSTRISK_MCP_CLIENT_SECRET
+
+- name: Render .env on remote
+  template:
+    src: env.j2
+    dest: /opt/trustrisk/.env
+    mode: '0600'
+
+- name: Start app
+  community.docker.docker_compose_v2:
+    project_src: /opt/trustrisk
+    state: present
+    pull: never
+    build: always

@@ -170,7 +170,7 @@ class FastAPIGenerator(TemplateBasedGenerator):
         )
 
         ops_template = env.get_template("service_ops.py.jinja")
-        ops_content = ops_template.render(auth=context.auth)
+        ops_content = ops_template.render(auth=context.auth, bulk=bool(context.bulk_routes))
         (output_dir / "services" / "_ops.py").write_text(ops_content)
 
         template = env.get_template("service.py.jinja")
@@ -206,6 +206,7 @@ class FastAPIGenerator(TemplateBasedGenerator):
             "identity": find_identity(ctx, col_name),
             "files": ctx.file_fields.get(col_name, {}),
             "file_routes": [route for route in ctx.file_routes if route.collection == col_name],
+            "bulk_routes": [route for route in ctx.bulk_routes if route.source.collection == col_name],
         }
 
     def _render_routes(
@@ -434,7 +435,12 @@ class FastAPIGenerator(TemplateBasedGenerator):
             *(MONGO_RUNTIME_MODULES if uses_mongo else ()),
             *(SQL_RUNTIME_MODULES if uses_sql else ()),
             *(("security_headers",) if context.app.security_headers else ()),
+            "outcomes",
+            *(("bulk",) if context.bulk_routes else ()),
         )))
+        (deps_dir / "error_outcomes.py").write_text(
+            env.get_template("error_outcomes.py.jinja").render(bulk=bool(context.bulk_routes))
+        )
         self._render_file_dependencies(env, context, deps_dir)
 
         init_imports: list[str] = []

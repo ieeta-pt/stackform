@@ -8,9 +8,11 @@ from typing import Any
 
 from yaml_api_generator.ir import IRDocument
 from yaml_api_generator.ir.api import IRRoute, IRSession
+from yaml_api_generator.parsers.transformers.path_validation import api_prefix
 from yaml_api_generator.parsers.yaml_parser import ConfigErrors
 
 from .access_transformer import AccessTransformer
+from .bulk_transformer import BulkTransformer
 from .collection_transformer import CollectionTransformer
 from .datastore_transformer import parse_datastores, parse_file_datastores
 from .document_lookup import desugar_document_lookups
@@ -39,6 +41,7 @@ class V02Transformer:
         self._route = RouteTransformer(self._access)
         self._policies = PoliciesTransformer()
         self._files = FileTransformer()
+        self._bulk = BulkTransformer()
 
     def transform(self, resolved: dict[str, Any]) -> IRDocument:
         """Transform v0.2 YAML specification to IR.
@@ -143,8 +146,11 @@ class V02Transformer:
             collections,
         )
         file_routes, file_route_errors = self._files.derive(collections, routes)
-        if file_route_errors:
-            raise ConfigErrors(file_route_errors)
+        bulk_routes, bulk_route_errors = self._bulk.derive(
+            controllers_data, routes, collections, api_prefix(api_data)
+        )
+        if file_route_errors or bulk_route_errors:
+            raise ConfigErrors(file_route_errors + bulk_route_errors)
 
         providers = parse_providers(providers_data)
 
@@ -168,6 +174,7 @@ class V02Transformer:
             file_stores=file_stores,
             default_file_store=default_file_store,
             file_routes=file_routes,
+            bulk_routes=bulk_routes,
             deploy=self._route.build_deploy(resolved.get("deploy"), api, providers, datastores),
             repositories=repositories,
             providers=providers,

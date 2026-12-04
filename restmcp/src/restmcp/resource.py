@@ -1,8 +1,10 @@
 """Declarative description of a REST resource: its read paths, paging, guards and bulk writes."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from string import Formatter
 from typing import Any, Literal
+from urllib.parse import quote
 
 BulkKind = Literal["update", "delete", "create"]
 PagingStrategy = Literal["offset", "keyset"]
@@ -11,6 +13,11 @@ PagingStrategy = Literal["offset", "keyset"]
 def placeholders(path: str) -> tuple[str, ...]:
     """Names of the ``{placeholders}`` in ``path``, in order of appearance."""
     return tuple(field for _, field, _, _ in Formatter().parse(path) if field)
+
+
+def format_path(path: str, args: Mapping[str, Any]) -> str:
+    """``path`` with each placeholder replaced by its percent-encoded value in ``args``."""
+    return path.format_map({name: quote(str(args[name]), safe="") for name in placeholders(path)})
 
 
 @dataclass(frozen=True, slots=True)

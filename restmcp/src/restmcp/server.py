@@ -20,7 +20,7 @@ from restmcp.auth import (
 from restmcp.client import RestClient
 from restmcp.product import Product
 from restmcp.settings import McpSettings
-from restmcp.toolset import DRY_RUN_PROTOCOL, ResourceToolset, bind
+from restmcp.toolset import DRY_RUN_PROTOCOL, ResourceToolset
 from restmcp.whoami import WHOAMI
 
 RESTRICTED_NOTE = (
@@ -88,7 +88,7 @@ def build_server(
             allowed_origins=[f"{resource.scheme}://{resource.netloc}"],
         ),
     )
-    for spec in (*toolset.tools(), *(bind(tool, client) for tool in (*product.tools, WHOAMI))):
+    for spec in (*toolset.tools(), *map(toolset.bind, (*product.tools, WHOAMI))):
         server.add_tool(
             spec.fn,
             name=spec.name,

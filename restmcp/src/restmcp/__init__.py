@@ -1,6 +1,11 @@
 """MCP resource server that turns a table of REST resources into tools."""
 
-from restmcp.auth import JwksTokenVerifier, TokenExchanger, upstream_authorization
+from restmcp.auth import (
+    JwksTokenVerifier,
+    ThrottledJwksClient,
+    TokenExchanger,
+    upstream_authorization,
+)
 from restmcp.client import RestClient
 from restmcp.errors import ExchangeError, RestMcpError, RestrictedError, UpstreamError
 from restmcp.product import Product, Tool
@@ -23,6 +28,7 @@ __all__ = [
     "RestClient",
     "RestMcpError",
     "RestrictedError",
+    "ThrottledJwksClient",
     "TokenExchanger",
     "Tool",
     "UpstreamError",

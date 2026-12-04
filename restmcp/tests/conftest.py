@@ -12,11 +12,13 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from jwt.algorithms import RSAAlgorithm
 
 from restmcp import (
+    BulkOp,
     McpSettings,
     Product,
     Resource,
     ResourceToolset,
     RestClient,
+    Tool,
     build_server,
 )
 
@@ -28,6 +30,7 @@ CALLER = "Bearer caller"
 TOKEN_PATH = "/protocol/openid-connect/token"
 
 PRIVATE_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+OTHER_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
 
 class Upstream:
@@ -42,7 +45,8 @@ class Upstream:
         if request.url.path.endswith(TOKEN_PATH):
             self.exchanges.append(request)
             token = f"upstream-{len(self.exchanges)}"
-            return httpx.Response(200, json={"access_token": token, "expires_in": 300})
+            granted = httpx.Response(200, json={"access_token": token, "expires_in": 300})
+            return self.responses.get(request.url.path, granted)
         self.requests.append(request)
         return self.responses.get(request.url.path, httpx.Response(200, json=[]))
 
@@ -72,12 +76,16 @@ def toolset(
     }
 
 
-class _Jwks(BaseHTTPRequestHandler):
+class Jwks(BaseHTTPRequestHandler):
+    """Serves the test key and counts the key set fetches."""
+
+    fetches = 0
     body = json.dumps(
         {"keys": [{**json.loads(RSAAlgorithm.to_jwk(PRIVATE_KEY.public_key())), "kid": KID, "alg": "RS256"}]}
     ).encode()
 
     def do_GET(self) -> None:
+        type(self).fetches += 1
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.end_headers()
@@ -90,7 +98,7 @@ class _Jwks(BaseHTTPRequestHandler):
 @pytest.fixture(scope="session")
 def issuer() -> Iterator[str]:
     """A realm whose JWKS endpoint serves the test key."""
-    server = ThreadingHTTPServer(("127.0.0.1", 0), _Jwks)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Jwks)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{server.server_port}/realms/test"
     server.shutdown()
@@ -98,7 +106,7 @@ def issuer() -> Iterator[str]:
 
 @pytest.fixture
 def mint(issuer: str) -> Callable[..., str]:
-    def mint(**overrides: Any) -> str:
+    def mint(key: Any = PRIVATE_KEY, algorithm: str = "RS256", kid: str = KID, **overrides: Any) -> str:
         claims = {
             "iss": issuer,
             "aud": RESOURCE_URL,
@@ -110,7 +118,7 @@ def mint(issuer: str) -> Callable[..., str]:
             "organization": {"acme": {}},
             "realm_access": {"roles": ["member"]},
         } | overrides
-        return jwt.encode(claims, PRIVATE_KEY, algorithm="RS256", headers={"kid": KID})
+        return jwt.encode(claims, key, algorithm=algorithm, headers={"kid": kid})
 
     return mint
 
@@ -130,10 +138,25 @@ def settings(issuer: str) -> McpSettings:
 
 @pytest.fixture
 def product() -> Product:
+    async def ping(name: str) -> dict[str, str]:
+        return {"pong": name}
+
+    async def peek(client: RestClient) -> dict[str, Any]:
+        return {"guarded": await client.get("/guarded")}
+
     return Product(
         "test",
         "Test product.",
-        (Resource("assets", "Assets.", path="/assets", item_path="/assets/{asset_id}"),),
+        (
+            Resource(
+                "assets",
+                "Assets.",
+                path="/assets",
+                item_path="/assets/{asset_id}",
+                writes=(BulkOp("delete", "/assets/bulk-delete"),),
+            ),
+        ),
+        (Tool("ping", "Echo.", ping), Tool("peek", "Reads a guarded endpoint.", peek)),
     )
 
 

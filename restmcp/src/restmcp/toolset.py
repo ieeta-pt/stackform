@@ -1,12 +1,19 @@
 """Generates list, get and bulk write tools from a table of resources, and binds hand-written tools."""
 
 import inspect
-from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
+from collections.abc import (
+    AsyncIterator,
+    Awaitable,
+    Callable,
+    Iterator,
+    Mapping,
+    Sequence,
+)
 from contextlib import suppress
 from dataclasses import dataclass
 from functools import partial
 from hashlib import sha256
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, TypeVar
 from urllib.parse import quote
 
 from cachetools import TTLCache
@@ -30,6 +37,7 @@ from restmcp.resource import (
 Result = dict[str, Any]
 ToolFn = Callable[..., Awaitable[Any]]
 Send = Callable[[str], Awaitable[Result]]
+T = TypeVar("T")
 
 CHOICE_TTL = 300.0
 """Seconds a caller's allowed choice values are reused; entries are keyed by the caller's token."""
@@ -84,6 +92,14 @@ def _restricted(message: str) -> Result:
     return {"restricted": True, "status": 403, "message": message}
 
 
+async def _refusing(attempt: Awaitable[T], refusal: str) -> T | Result:
+    """Await ``attempt``; a refusal of the caller's role answers the restricted result instead."""
+    try:
+        return await attempt
+    except RestrictedError:
+        return _restricted(refusal)
+
+
 def _page(body: Any) -> Result:
     """Wrap a bare array as ``{items}``; envelopes pass through.
 
@@ -114,6 +130,12 @@ _CURSORS: dict[PagingStrategy, inspect.Parameter] = {
         "after", _described(str | None, "The previous page's next token; omit for the first page."), None
     ),
 }
+
+_NEXT_PAGE: dict[PagingStrategy, Callable[[Result, int], dict[str, Any] | None]] = {
+    "offset": lambda page, seen: {"offset": seen} if page["items"] else None,
+    "keyset": lambda page, _: {"after": page["next"]} if page.get("next") else None,
+}
+"""Query of the page after ``page``, given the records read so far; ``None`` past the last page."""
 
 _PAGING_SUMMARY: dict[PagingStrategy | None, str] = {
     None: "Answers every visible record at once.",
@@ -222,9 +244,9 @@ _DRY_RUN = _param(
 )
 
 
-def _read_refusal(resource: Resource) -> str:
+def _read_refusal(name: str) -> str:
     return (
-        f"Access to {resource.name} is restricted for the caller's role. "
+        f"Access to {name} is restricted for the caller's role. "
         "This is not an empty result: the data exists but may not be disclosed."
     )
 
@@ -245,6 +267,11 @@ class ResourceToolset:
         self._allow_writes = allow_writes
         self._choices: TTLCache[tuple[str, str], frozenset[str]] = TTLCache(10_000, CHOICE_TTL)
 
+    @property
+    def writes(self) -> bool:
+        """Whether bulk write tools are registered: writes are allowed and some resource declares one."""
+        return self._allow_writes and any(resource.writes for resource in self._resources)
+
     def tools(self) -> Iterator[ToolSpec]:
         """Yield every generated tool."""
         for resource in self._resources:
@@ -252,7 +279,7 @@ class ResourceToolset:
                 yield self._list_tool(resource, resource.path)
             if resource.item_path is not None:
                 yield self._get_tool(resource, resource.item_path)
-            if self._allow_writes:
+            if self.writes:
                 yield from (self._bulk_tool(resource, write) for write in resource.writes)
 
     def _list_tool(self, resource: Resource, path: str) -> ToolSpec:
@@ -264,7 +291,7 @@ class ResourceToolset:
                 return {**page, "items": [_without(item, resource.omit) for item in page["items"]]}
 
             paths = [_format(p, args) for p in (path, *resource.fallback_paths)]
-            return await self._guarded(resource, args, paths, fetch, _read_refusal(resource))
+            return await self._guarded(resource, args, paths, fetch, _read_refusal(resource.name))
 
         strategy = resource.paging.strategy if resource.paging else None
         return ToolSpec(
@@ -281,7 +308,7 @@ class ResourceToolset:
                 return _without(await self._client.get(item), resource.omit)
 
             return await self._guarded(
-                resource, args, [_format(item_path, args)], fetch, _read_refusal(resource)
+                resource, args, [_format(item_path, args)], fetch, _read_refusal(resource.name)
             )
 
         return ToolSpec(
@@ -324,27 +351,42 @@ class ResourceToolset:
         refusal: str,
     ) -> Result:
         """Check choices, then try ``paths`` in order; a refused choice or a final 403 is restricted."""
-        try:
-            for choice in resource.choices:
-                if choice.arg in args and str(args[choice.arg]) not in await self._allowed(choice):
-                    raise RestrictedError(choice.arg)
-            *preferred, last = paths
-            for path in preferred:
-                with suppress(RestrictedError):
-                    return await send(path)
-            return await send(last)
-        except RestrictedError:
-            return _restricted(refusal)
+        return await _refusing(self._first_allowed(resource, args, paths, send), refusal)
+
+    async def _first_allowed(
+        self, resource: Resource, args: Mapping[str, Any], paths: Sequence[str], send: Send
+    ) -> Result:
+        for choice in resource.choices:
+            if choice.arg in args and str(args[choice.arg]) not in await self._allowed(choice):
+                raise RestrictedError(choice.arg)
+        *preferred, last = paths
+        for path in preferred:
+            with suppress(RestrictedError):
+                return await send(path)
+        return await send(last)
 
     async def _allowed(self, choice: Choice) -> frozenset[str]:
         """Values of ``choice.key`` across the caller's listing of ``choice.path``, cached per token."""
         caller = sha256((await self._client.authorization()).encode()).hexdigest()
         allowed = self._choices.get((caller, choice.path))
         if allowed is None:
-            listed = _page(await self._client.get(choice.path))
-            allowed = frozenset(str(item[choice.key]) for item in listed["items"])
+            pages = self._pages(choice.path, choice.paging)
+            allowed = frozenset([str(item[choice.key]) async for page in pages for item in page])
             self._choices[caller, choice.path] = allowed
         return allowed
+
+    async def _pages(self, path: str, paging: Paging | None) -> AsyncIterator[list[Result]]:
+        """The records of every page of ``path``, read ``paging.max`` at a time when it pages."""
+        if paging is None:
+            yield _page(await self._client.get(path))["items"]
+            return
+        query: dict[str, Any] | None = {}
+        read = 0
+        while query is not None:
+            page = _page(await self._client.get(path, params={"limit": paging.max, **query}))
+            read += len(page["items"])
+            yield page["items"]
+            query = _NEXT_PAGE[paging.strategy](page, read)
 
 
 def bind(tool: Tool, client: RestClient) -> ToolSpec:
@@ -353,7 +395,7 @@ def bind(tool: Tool, client: RestClient) -> ToolSpec:
     injected = {name: client for name, p in signature.parameters.items() if p.annotation is RestClient}
 
     async def run(**args: Any) -> Any:
-        return await tool.fn(**args, **injected)
+        return await _refusing(tool.fn(**args, **injected), _read_refusal(tool.name))
 
     return ToolSpec(
         tool.name,

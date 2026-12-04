@@ -3,11 +3,12 @@
 from restmcp.auth.challenge import ScopeChallengeMiddleware
 from restmcp.auth.exchange import TokenExchanger
 from restmcp.auth.upstream import upstream_authorization
-from restmcp.auth.verifier import JwksTokenVerifier, verified_token
+from restmcp.auth.verifier import JwksTokenVerifier, ThrottledJwksClient, verified_token
 
 __all__ = [
     "JwksTokenVerifier",
     "ScopeChallengeMiddleware",
+    "ThrottledJwksClient",
     "TokenExchanger",
     "upstream_authorization",
     "verified_token",

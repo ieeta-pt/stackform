@@ -1,13 +1,14 @@
 import time
 from collections.abc import Callable
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 import pytest
 from restmcp.server import WRITE_NOTE
 
-from restmcp import BulkOp, McpSettings, Product, Resource, Tool, build_server
-from tests.conftest import RESOURCE_URL, SCOPE, Upstream
+from restmcp import McpSettings, Product, build_server
+from tests.conftest import OTHER_KEY, RESOURCE_URL, SCOPE, Upstream
 
 Mint = Callable[..., str]
 
@@ -48,10 +49,13 @@ async def test_missing_token_is_challenged_with_metadata_and_scope(mcp: httpx.As
         {"aud": "http://127.0.0.1:8001/other"},
         {"iss": "http://127.0.0.1:1/realms/other"},
         {"exp": int(time.time()) - 60},
+        {"key": OTHER_KEY},
+        {"key": "a-shared-key-long-enough-for-hs256", "algorithm": "HS256"},
+        {"key": None, "algorithm": "none"},
     ],
-    ids=["audience", "issuer", "expired"],
+    ids=["audience", "issuer", "expired", "foreign-key", "hs256", "unsigned"],
 )
-async def test_foreign_or_expired_tokens_are_rejected(
+async def test_untrusted_tokens_are_rejected(
     mcp: httpx.AsyncClient, mint: Mint, upstream: Upstream, claims: dict[str, Any]
 ) -> None:
     response = await rpc(mcp, mint(**claims), "tools/list", {})
@@ -111,33 +115,34 @@ async def test_whoami_reads_the_verified_token(mcp: httpx.AsyncClient, mint: Min
     assert upstream.requests == upstream.exchanges == []
 
 
-@pytest.fixture
-def product() -> Product:
-    async def ping(name: str) -> dict[str, str]:
-        return {"pong": name}
-
-    return Product(
-        "test",
-        "Test product.",
-        (
-            Resource(
-                "assets",
-                "Assets.",
-                path="/assets",
-                item_path="/assets/{asset_id}",
-                writes=(BulkOp("delete", "/assets/bulk-delete"),),
-            ),
-        ),
-        (Tool("ping", "Echo.", ping),),
-    )
+async def test_refused_exchange_reaches_the_caller_without_credentials(
+    mcp: httpx.AsyncClient, mint: Mint, upstream: Upstream, settings: McpSettings
+) -> None:
+    upstream.responses[urlsplit(settings.token_url).path] = httpx.Response(400, json={"error": "invalid_request"})
+    token = mint()
+    response = await rpc(mcp, token, "tools/call", {"name": "list_assets", "arguments": {}})
+    result = response.json()["result"]
+    text = result["content"][0]["text"]
+    assert result["isError"] is True
+    assert "Token exchange refused (400)" in text
+    assert token not in text
+    assert settings.client_secret.get_secret_value() not in text
+    assert upstream.requests == []
 
 
 async def test_bulk_tools_are_absent_unless_writes_are_allowed(mcp: httpx.AsyncClient, mint: Mint) -> None:
-    assert await tool_names(mcp, mint()) == {"list_assets", "get_assets", "ping", "whoami"}
+    assert await tool_names(mcp, mint()) == {"list_assets", "get_assets", "ping", "peek", "whoami"}
 
 
 async def test_custom_tools_are_served(mcp: httpx.AsyncClient, mint: Mint) -> None:
     assert await call(mcp, mint(), "ping", name="x") == {"pong": "x"}
+
+
+async def test_custom_tool_refusal_is_restricted(mcp: httpx.AsyncClient, mint: Mint, upstream: Upstream) -> None:
+    upstream.responses["/api/guarded"] = httpx.Response(403)
+    result = await call(mcp, mint(), "peek")
+    assert result["restricted"] is True
+    assert result["message"].startswith("Access to peek is restricted")
 
 
 async def test_allowed_writes_add_bulk_tools_and_instructions(

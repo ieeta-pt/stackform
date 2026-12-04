@@ -5,7 +5,6 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
-from jwt import PyJWKClient
 from mcp.server.auth.settings import AuthSettings
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
@@ -14,6 +13,7 @@ from starlette.applications import Starlette
 from restmcp.auth import (
     JwksTokenVerifier,
     ScopeChallengeMiddleware,
+    ThrottledJwksClient,
     TokenExchanger,
     upstream_authorization,
 )
@@ -62,12 +62,12 @@ def build_server(
     client = RestClient(
         str(settings.api_url), partial(upstream_authorization, exchanger), settings.timeout, transport
     )
+    toolset = ResourceToolset(client, product.resources, settings.allow_writes)
     resource = urlsplit(str(settings.resource_url))
-    writes = settings.allow_writes and any(r.writes for r in product.resources)
     server = ResourceServer(
         product.name,
         settings.scope,
-        instructions=product.instructions + RESTRICTED_NOTE + (WRITE_NOTE if writes else ""),
+        instructions=product.instructions + RESTRICTED_NOTE + (WRITE_NOTE if toolset.writes else ""),
         host=settings.host,
         port=settings.port,
         log_level=settings.log_level,
@@ -75,20 +75,19 @@ def build_server(
         stateless_http=True,
         json_response=True,
         token_verifier=JwksTokenVerifier(
-            PyJWKClient(settings.jwks_url), str(settings.issuer_url), str(settings.resource_url)
+            ThrottledJwksClient(settings.jwks_url), str(settings.issuer_url), str(settings.resource_url)
         ),
         auth=AuthSettings(
             issuer_url=settings.issuer_url,
             resource_server_url=settings.resource_url,
             required_scopes=[settings.scope],
-            validate_token_resource=True,
+            validate_token_resource=False,
         ),
         transport_security=TransportSecuritySettings(
             allowed_hosts=[resource.netloc, "127.0.0.1:*", "localhost:*"],
             allowed_origins=[f"{resource.scheme}://{resource.netloc}"],
         ),
     )
-    toolset = ResourceToolset(client, product.resources, settings.allow_writes)
     for spec in (*toolset.tools(), *(bind(tool, client) for tool in (*product.tools, WHOAMI))):
         server.add_tool(
             spec.fn,

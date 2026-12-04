@@ -99,11 +99,13 @@ Every field is read from `<prefix><FIELD>`, for example `TRUSTRISK_MCP_API_URL`.
   - Without `paging`, the tool takes no paging arguments.
 - `omit` strips fields from every listed item and from the single item.
 - An upstream 403 answers `{restricted: true, status: 403, message}`, which the model is told
-  never to report as an empty list. `fallback_paths` are tried in order after `path` answers
-  403, and only the last refusal is restricted.
+  never to report as an empty list. This holds for custom tools too, so their `fn` should
+  return a JSON object. `fallback_paths` are tried in order after `path` answers 403, and only
+  the last refusal is restricted.
 - A `Choice` restricts an argument to the `key` values of the caller's own listing of
-  `path`. A value outside it is restricted without calling the resource. Listings are cached
-  per caller for five minutes.
+  `path`. A value outside it is restricted without calling the resource. With
+  `Choice.paging`, every page is read, `max` records at a time. Listings are cached per caller
+  for five minutes.
 - `whoami` reads subject, email, organization, realm roles and scopes from the verified token,
   without calling the API.
 
@@ -126,8 +128,9 @@ Every field is read from `<prefix><FIELD>`, for example `TRUSTRISK_MCP_API_URL`.
 2. The protected resource metadata names `RESOURCE_URL` as `resource`, the issuer as the only
    authorization server, and `SCOPE` as `scopes_supported`.
 3. A token is accepted when its signature matches the JWKS and it carries `exp`, `sub`,
-   `iss == ISSUER_URL` and an `aud` containing `RESOURCE_URL`. A token lacking `SCOPE` gets
-   403 `insufficient_scope`.
+   `iss == ISSUER_URL` and an `aud` containing `RESOURCE_URL`, a trailing slash aside. A token
+   lacking `SCOPE` gets 403 `insufficient_scope`. An unknown `kid` refetches the JWKS at most
+   once a minute.
 4. Before each upstream call, the token is exchanged at the realm's token endpoint, as
    `CLIENT_ID`, for a token with audience `AUDIENCE`. The result is cached under the token's
    sha256 until 30 seconds before either token expires.

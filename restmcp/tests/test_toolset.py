@@ -1,8 +1,10 @@
+from dataclasses import replace
 from typing import Any
 
 import httpx
 import pytest
 from mcp.server.fastmcp.tools import Tool as FastTool
+from restmcp.resource import PagingStrategy
 from restmcp.toolset import bind
 
 from restmcp import (
@@ -38,6 +40,9 @@ WRITABLE = Resource(
 )
 
 
+ORG_IDS = ["o1", "o2"]
+
+
 def schema(fn: Any) -> dict[str, Any]:
     return FastTool.from_function(fn).parameters
 
@@ -62,6 +67,30 @@ async def test_allowed_choices_are_cached_per_caller(orgs: Upstream) -> None:
     assert orgs.paths == ["/api/orgs", "/api/orgs/o1/assets", "/api/orgs/o1/assets/a/1"]
     assert orgs.requests[-1].url.raw_path == b"/api/orgs/o1/assets/a%2F1"
     assert all(request.headers["authorization"] == CALLER for request in orgs.requests)
+
+
+class PagedOrgs(Upstream):
+    """Answers ``/orgs`` from ``ORG_IDS``, paged by ``offset`` or by the ``after`` token alike."""
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path != "/api/orgs":
+            return super().__call__(request)
+        self.requests.append(request)
+        params = request.url.params
+        start = int(params.get("offset", params.get("after", 0)))
+        end = start + int(params["limit"])
+        following = str(end) if end < len(ORG_IDS) else None
+        return httpx.Response(200, json={"items": [{"id": i} for i in ORG_IDS[start:end]], "next": following})
+
+
+@pytest.mark.parametrize(("strategy", "pages"), [("offset", 3), ("keyset", 2)])
+async def test_choices_read_every_page(strategy: PagingStrategy, pages: int) -> None:
+    upstream = PagedOrgs()
+    paging = Paging(strategy, default=1, max=1)
+    paged = replace(ASSETS, choices=(Choice("org_id", "/orgs", paging=paging),))
+    result = await toolset(upstream, paged)["list_assets"](org_id="o2")
+    assert "restricted" not in result
+    assert upstream.paths == ["/api/orgs"] * pages + ["/api/orgs/o2/assets"]
 
 
 async def test_omitted_fields_are_stripped_from_list_and_get(orgs: Upstream) -> None:

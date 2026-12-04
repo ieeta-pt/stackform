@@ -55,11 +55,13 @@ class Choice:
         arg: Tool argument being restricted.
         path: Upstream list whose items hold the allowed values.
         key: Field of each listed item holding an allowed value.
+        paging: How ``path`` pages; every page is read. ``None`` for a route answering every record.
     """
 
     arg: str
     path: str
     key: str = "id"
+    paging: Paging | None = None
 
 
 @dataclass(frozen=True, slots=True)

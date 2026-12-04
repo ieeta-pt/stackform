@@ -113,6 +113,11 @@ def _without(record: Result, omit: frozenset[str]) -> Result:
     return {field: value for field, value in record.items() if field not in omit}
 
 
+def _listed(item: Any, omit: frozenset[str]) -> Any:
+    """A listed record without the ``omit`` fields; a listed scalar has none and passes through."""
+    return _without(item, omit) if isinstance(item, dict) else item
+
+
 def _format(path: str, args: Mapping[str, Any]) -> str:
     return path.format_map({name: quote(str(args[name]), safe="") for name in placeholders(path)})
 
@@ -288,7 +293,7 @@ class ResourceToolset:
 
             async def fetch(listed: str) -> Result:
                 page = _page(await self._client.get(listed, params=query))
-                return {**page, "items": [_without(item, resource.omit) for item in page["items"]]}
+                return {**page, "items": [_listed(item, resource.omit) for item in page["items"]]}
 
             paths = [_format(p, args) for p in (path, *resource.fallback_paths)]
             return await self._guarded(resource, args, paths, fetch, _read_refusal(resource.name))
@@ -366,12 +371,12 @@ class ResourceToolset:
         return await send(last)
 
     async def _allowed(self, choice: Choice) -> frozenset[str]:
-        """Values of ``choice.key`` across the caller's listing of ``choice.path``, cached per token."""
+        """Values ``choice`` reads from the caller's listing of ``choice.path``, cached per token."""
         caller = sha256((await self._client.authorization()).encode()).hexdigest()
         allowed = self._choices.get((caller, choice.path))
         if allowed is None:
             pages = self._pages(choice.path, choice.paging)
-            allowed = frozenset([str(item[choice.key]) async for page in pages for item in page])
+            allowed = frozenset([choice.value(item) async for page in pages for item in page])
             self._choices[caller, choice.path] = allowed
         return allowed
 

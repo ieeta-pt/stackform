@@ -103,9 +103,9 @@ Every field is read from `<prefix><FIELD>`, for example `TRUSTRISK_MCP_API_URL`.
   return a JSON object. `fallback_paths` are tried in order after `path` answers 403, and only
   the last refusal is restricted.
 - A `Choice` restricts an argument to the `key` values of the caller's own listing of
-  `path`. A value outside it is restricted without calling the resource. With
-  `Choice.paging`, every page is read, `max` records at a time. Listings are cached per caller
-  for five minutes.
+  `path`, or to the listed values themselves when `key` is `None`. A value outside it is
+  restricted without calling the resource. With `Choice.paging`, every page is read, `max`
+  records at a time. Listings are cached per caller for five minutes.
 - `whoami` reads subject, email, organization, realm roles and scopes from the verified token,
   without calling the API.
 

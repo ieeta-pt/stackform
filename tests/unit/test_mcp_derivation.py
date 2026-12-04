@@ -89,6 +89,12 @@ def test_tools_keep_the_spec_placeholders_and_paging():
     assert [key.field for key in risks.list_route.pagination.sort] == ["title", "id"]
 
 
+def test_keyset_paging_reaches_the_tool():
+    *_, audit_logs = _ir(lambda spec: _controllers(spec)["auditLogs"].pop("mcp")).mcp.tools
+
+    assert (audit_logs.list_route.pagination.strategy, audit_logs.list_route.pagination.size.max) == ("keyset", 50)
+
+
 def test_description_defaults_to_the_stem():
     _, assessments = _ir().mcp.tools
 
@@ -127,6 +133,15 @@ def test_spec_without_the_block_has_no_server():
             [("MCP_FALLBACK_UNKNOWN", "controllers.risks.mcp.fallback")],
         ),
         (
+            lambda spec: _controllers(spec)["myRisks"].update(
+                routes={
+                    path: {"service": "list-risks", "method": "GET", "path": path, "access": "public"}
+                    for path in ("/x", "/y")
+                }
+            ),
+            [("MCP_FALLBACK_NO_LIST_ROUTE", "controllers.risks.mcp.fallback")],
+        ),
+        (
             lambda spec: _hint(spec, "risks").update(fallback=["riskAssessments"]),
             [("MCP_FALLBACK_MISMATCH", "controllers.risks.mcp.fallback")],
         ),
@@ -148,6 +163,19 @@ def test_spec_without_the_block_has_no_server():
             [("MCP_AMBIGUOUS_ROUTE", "controllers.riskAssessments.mcp")],
         ),
         (
+            lambda spec: _controllers(spec)["riskAssessments"].update(
+                routes={
+                    path: {"service": "list-assessments", "method": "GET", "path": path, "access": "public"}
+                    for path in ("/{riskId}/assessments", "/{riskId}/open")
+                }
+            ),
+            [("MCP_AMBIGUOUS_ROUTE", "controllers.riskAssessments.mcp")],
+        ),
+        (
+            lambda spec: _controllers(spec)["risks"]["routes"]["get"].update(service="get-assessments"),
+            [("MCP_ROUTE_MISMATCH", "controllers.risks.mcp")],
+        ),
+        (
             lambda spec: _controllers(spec).update(
                 reports={
                     "base_path": "/reports",
@@ -162,7 +190,19 @@ def test_spec_without_the_block_has_no_server():
             [("MCP_EXTEND_UNKNOWN_IMPORT", "mcp.extend")],
         ),
     ],
-    ids=["omit", "fallback-unknown", "fallback-mismatch", "fallback-cycle", "collision", "ambiguous", "no-read", "extend"],
+    ids=[
+        "omit",
+        "fallback-unknown",
+        "fallback-no-list",
+        "fallback-mismatch",
+        "fallback-cycle",
+        "collision",
+        "ambiguous",
+        "ambiguous-only-reads",
+        "route-mismatch",
+        "no-read",
+        "extend",
+    ],
 )
 def test_invalid_hint_is_rejected_at_its_location(mutate, expected):
     assert _errors(mutate) == expected

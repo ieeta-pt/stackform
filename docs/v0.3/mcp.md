@@ -76,7 +76,8 @@ Each controller not set to `mcp: false` is read in declaration order:
    there are several, the one on the controller's `base_path` wins. If none or
    more than one does, the spec fails with `MCP_AMBIGUOUS_ROUTE`.
 2. **Get route.** A `GET` route running `get` whose last path placeholder is its
-   record parameter, chosen among several the same way.
+   record parameter, chosen among several the same way. It must serve the list
+   route's entity, or the spec fails with `MCP_ROUTE_MISMATCH`.
 3. A controller with neither route has no tool. That is an error,
    `MCP_NO_READ_ROUTE`, only when the controller has a hint object.
 4. **Names.** The tools are `list_<stem>`, `get_<stem>` and `bulk_<op>_<stem>`.
@@ -99,9 +100,11 @@ tool after a 403 instead of being a tool of its own.
 | Code | Cause |
 | --- | --- |
 | `MCP_AMBIGUOUS_ROUTE` | Several list or get routes, and not exactly one on the base path |
+| `MCP_ROUTE_MISMATCH` | The list and get routes serve different entities |
 | `MCP_NO_READ_ROUTE` | A hint on a controller with neither a list nor a get route |
 | `MCP_OMIT_UNKNOWN_FIELD` | An `omit` entry is not a field of the controller's entity |
-| `MCP_FALLBACK_UNKNOWN` | A `fallback` entry names no controller with a list route |
+| `MCP_FALLBACK_UNKNOWN` | A `fallback` entry names no controller |
+| `MCP_FALLBACK_NO_LIST_ROUTE` | The fallback controller has no list route, or several and not exactly one on its base path |
 | `MCP_FALLBACK_MISMATCH` | The fallback lists another entity, takes other path placeholders, or the controller has no list route |
 | `MCP_FALLBACK_CYCLE` | Following fallbacks leads back to the controller |
 | `MCP_TOOL_COLLISION` | Two controllers share a tool stem |

@@ -130,7 +130,7 @@ class _Controller:
         )
         read = self.list_route or self.get_route
         if read is None:
-            if isinstance(self.hint, dict):
+            if isinstance(self.hint, dict) and not any(map(self._reads, _READ_SHAPES)):
                 yield ConfigError(
                     code="MCP_NO_READ_ROUTE",
                     message=f"Controller '{self.name}' has no list or get route to expose",
@@ -138,6 +138,7 @@ class _Controller:
                     hint="Remove the hint, or declare a GET list or get route",
                 )
             return
+        yield from self._route_mismatch(collections)
         fields = collection.fields if (collection := _collection(read, collections)) else {}
         yield from (
             ConfigError(
@@ -151,20 +152,40 @@ class _Controller:
         )
         yield from self._fallback_errors(declared, collections)
 
+    def _route_mismatch(self, collections: dict[str, IRCollection]) -> Iterator[ConfigError]:
+        """The list and get routes must serve one entity, the one ``omit`` is checked against."""
+        if self.list_route is None or self.get_route is None:
+            return
+        listed, got = (_entity(route, collections) for route in (self.list_route, self.get_route))
+        if listed != got:
+            yield ConfigError(
+                code="MCP_ROUTE_MISMATCH",
+                message=f"Controller '{self.name}' lists '{listed}' records but gets '{got}' records",
+                path=self.location,
+                hint="Point the list and get routes at the same entity, or split them into two controllers",
+            )
+
     def _fallback_errors(
         self, declared: dict[str, "_Controller"], collections: dict[str, IRCollection]
     ) -> Iterator[ConfigError]:
         location = f"{self.location}.fallback"
         for name in self.fallback_names:
-            fallback = declared[name].list_route if name in declared else None
-            if fallback is None:
+            target = declared.get(name)
+            if target is None:
                 yield ConfigError(
                     code="MCP_FALLBACK_UNKNOWN",
-                    message=f"Fallback '{name}' names no controller with a list route",
+                    message=f"Fallback '{name}' names no controller",
                     path=location,
-                    hint="Name a controller that declares a GET list route",
+                    hint="Name a declared controller",
                 )
-            elif not _interchangeable(self.list_route, fallback, collections):
+            elif target.list_route is None:
+                yield ConfigError(
+                    code="MCP_FALLBACK_NO_LIST_ROUTE",
+                    message=f"Fallback '{name}' has {len(target._reads('list'))} list routes and needs exactly one",
+                    path=location,
+                    hint="Give the fallback controller one GET list route, or one on its base path",
+                )
+            elif not _interchangeable(self.list_route, target.list_route, collections):
                 yield ConfigError(
                     code="MCP_FALLBACK_MISMATCH",
                     message=f"Fallback '{name}' does not list the records of '{self.name}' under the same path placeholders",

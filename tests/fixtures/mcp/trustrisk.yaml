@@ -9,6 +9,8 @@ mcp:
     Risk register of the caller's organizations.
     Start from list_organizations, then read the risks and assets of one organization.
   resource: https://mcp.trustiant.example/trustrisk/mcp
+  api: http://app:8000/api/v1
+  issuer: https://auth.trustiant.example/realms/trustiant
   scope: mcp:trustrisk
   client: trustrisk-mcp
   audience: trustrisk

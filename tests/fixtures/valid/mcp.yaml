@@ -7,6 +7,8 @@ mcp:
   name: register
   instructions: Risk register. Read tools are safe.
   resource: https://register.example.com/mcp
+  api: http://localhost:8000/api/v1
+  issuer: https://auth.example.com/realms/register
   scope: mcp:register
   client: register-mcp
   audience: register

@@ -1,8 +1,9 @@
-"""Copy vendored handler packages into the generated backend.
+"""Copy vendored packages into a generated package root.
 
 Each v0.3 vendored import declares a source directory copied whole into
-``backend/<package>``, so local helper modules travel with the handler and the
-emitted ``import <package>`` resolves against the target tree.
+``<root>/<package>``, such as ``backend/<package>`` for a handler, so local
+helper modules travel with it and the emitted import resolves against the
+target tree.
 
 The copy preserves symlinks instead of following them, so a link can never
 materialise content from outside the vendored tree into the target, and it
@@ -21,24 +22,24 @@ from yaml_api_generator.parsers.yaml_parser import ConfigError, ConfigErrors
 
 
 def clear_vendored(
-    vendored_imports: Iterable[IRVendoredImport], backend_dir: Path
+    vendored_imports: Iterable[IRVendoredImport], root: Path
 ) -> None:
     for vi in vendored_imports:
-        shutil.rmtree(Path(backend_dir) / vi.package, ignore_errors=True)
+        shutil.rmtree(Path(root) / vi.package, ignore_errors=True)
 
 
 def vendor_packages(
-    vendored_imports: Iterable[IRVendoredImport], backend_dir: Path
+    vendored_imports: Iterable[IRVendoredImport], root: Path
 ) -> None:
     errors: list[ConfigError] = []
     for vi in vendored_imports:
-        destination = Path(backend_dir) / vi.package
+        destination = Path(root) / vi.package
         if destination.exists():
             errors.append(ConfigError(
                 code="IMPORT_PACKAGE_SHADOWS_TARGET",
                 message=(
                     f"Import '{vi.alias}' vendors package '{vi.package}', which the "
-                    f"{destination.name!r} module of the generated backend already occupies"
+                    f"{destination.name!r} module of the generated code already occupies"
                 ),
                 path=f"imports.{vi.alias}.package",
                 hint="Rename the vendored package so it does not shadow generated code",

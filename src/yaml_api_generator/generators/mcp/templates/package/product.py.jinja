@@ -1,0 +1,21 @@
+from restmcp import {{ ((resources | constructor_names | list) + ["Product"]) | sort | join(", ") }}
+
+{% if extend %}
+from {{ package }} import {{ extend.package }}
+
+{% endif %}
+PRODUCT = Product(
+    name={{ mcp.name | py_constructor }},
+    instructions={{ mcp.instructions | py_constructor }},
+    resources=(
+{% for resource in resources %}
+        {{ resource | py_constructor }},
+{% endfor %}
+{% if extend %}
+        *{{ extend.package }}.RESOURCES,
+{% endif %}
+    ),
+{% if extend %}
+    tools=getattr({{ extend.package }}, "TOOLS", ()),
+{% endif %}
+)

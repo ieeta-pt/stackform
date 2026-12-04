@@ -1,6 +1,6 @@
 ---
 title: MCP server
-description: How the root mcp block and per-controller mcp hints describe an MCP server whose tools read and bulk-write through the REST API, the rules deriving each tool, and the validation errors.
+description: How the root mcp block and per-controller mcp hints describe an MCP server whose tools read and bulk-write through the REST API, the rules deriving each tool, the validation errors, and the mcp build target that generates the server.
 ---
 
 A root `mcp` block describes an MCP server for the API. Every tool call goes
@@ -94,6 +94,45 @@ Each controller not set to `mcp: false` is read in declaration order:
 
 A fallback controller is usually `mcp: false` itself: its list route serves the
 tool after a 403 instead of being a tool of its own.
+
+## Build target
+
+`stackform build api.yaml mcp -o ./target` writes the server as its own
+project. `all` writes it too when the spec declares `mcp:`; `mcp` without the
+block fails with `MCP_NOT_DECLARED`. The server talks HTTP to the API, so it
+works whichever `-t` backend serves the spec.
+
+```
+target/mcp/
+  pyproject.toml          # "<name>-mcp", depends on restmcp, script "<name>-mcp"
+  Dockerfile              # python:3.13-slim, EXPOSE <port>, CMD ["<name>-mcp"]
+  src/<name>_mcp/
+    product.py            # PRODUCT = Product(name=..., instructions=..., resources=(Resource(...), ...))
+    settings.py           # Settings(McpSettings), env prefix <NAME>_MCP_, defaults from the mcp block
+    __main__.py           # main(): serve(PRODUCT, Settings)
+    <extend package>/     # only with extend
+```
+
+The generated code is data: one `Product` holding a `Resource` per tool, with
+paths relative to the API prefix, so `<NAME>_MCP_API_URL` is the API URL
+including it, such as `http://localhost:8000/api/v1`. All behaviour lives in
+[restmcp](https://github.com/ieeta-pt/stackform/tree/main/restmcp), whose
+README lists the remaining settings and the tools each resource yields. With
+`writes: false`, resources carry no bulk writes whatever `ALLOW_WRITES` says.
+
+With `extend`, the vendored package must export `RESOURCES: tuple[Resource, ...]`
+and may export `TOOLS: tuple[Tool, ...]`. Its resources follow the derived
+ones, and its `requires` join the project's dependencies.
+
+`stackform run` does not serve the MCP server: it is a separate OAuth resource
+server that needs an authorization server and a token-exchange client. The dev
+loop runs both:
+
+```sh
+stackform run api.yaml
+stackform build api.yaml mcp -o ./target
+uv run --project target/mcp <name>-mcp
+```
 
 ## Validation errors
 

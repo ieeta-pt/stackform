@@ -7,7 +7,8 @@ from yaml_api_generator.constants import CRUD_OPERATIONS
 from yaml_api_generator.generators.backend.compile_context import CompileContext
 from yaml_api_generator.generators.backend.builders.settings_builder import build_settings_fields
 from yaml_api_generator.utils.strings import to_pascal_case, to_py_identifier
-from ..base import TemplateBasedGenerator, RenderConfig, SingleFileRenderConfig, template_environment
+from yaml_api_generator.generators.templating import template_environment
+from ..base import TemplateBasedGenerator, RenderConfig, SingleFileRenderConfig
 from ..inheritance import (
     own_repository_operations,
     own_service_operations,

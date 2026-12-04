@@ -1,0 +1,23 @@
+[project]
+name = "{{ mcp.name }}-mcp"
+version = "0.1.0"
+description = "MCP server of {{ mcp.name }}"
+requires-python = ">=3.11"
+dependencies = [
+{% for requirement in requirements %}
+    {{ requirement | toml_string }},
+{% endfor %}
+]
+
+[project.scripts]
+{{ mcp.name }}-mcp = "{{ package }}.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/{{ package }}"]

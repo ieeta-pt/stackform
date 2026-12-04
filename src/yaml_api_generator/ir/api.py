@@ -170,6 +170,11 @@ class IRApi:
     max_files: int | None = None
     security_headers: bool = True
 
+    @property
+    def prefix(self) -> str:
+        """The path every route of the API starts with."""
+        return f"{self.basePath}/{self.version}" if self.version else self.basePath
+
 
 @dataclass(frozen=True)
 class IRSession:

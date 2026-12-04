@@ -111,11 +111,6 @@ def _build_routes(document: IRDocument) -> list[RuntimeRouteDescriptor]:
     return routes
 
 
-def _base_path(document: IRDocument) -> str:
-    base_path = document.api.basePath
-    return f"{base_path}/{document.api.version}" if document.api.version else base_path
-
-
 def _password_login_routes(
     document: IRDocument, routes: list[RuntimeRouteDescriptor]
 ) -> list[RuntimeRouteDescriptor]:
@@ -125,7 +120,7 @@ def _password_login_routes(
     return [
         RuntimeRouteDescriptor(
             method="POST",
-            path=f"{_base_path(document)}/{name}/login",
+            path=f"{document.api.prefix}/{name}/login",
             operation="login",
             collection=name,
             is_public=True,
@@ -212,7 +207,7 @@ def _refresh_routes(
     return [
         RuntimeRouteDescriptor(
             method="POST",
-            path=f"{login_bases.get(name, f'{_base_path(document)}/{name}')}/refresh",
+            path=f"{login_bases.get(name, f'{document.api.prefix}/{name}')}/refresh",
             operation="refresh",
             collection=name,
             is_public=True,

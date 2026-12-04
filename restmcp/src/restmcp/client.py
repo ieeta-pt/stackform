@@ -35,8 +35,11 @@ class RestClient:
         )
 
     async def get(self, path: str, params: Mapping[str, str | int] | None = None) -> Any:
-        """Fetch ``path`` and return the decoded JSON body; see ``_send`` for errors."""
-        return await self._send("GET", path, params=params)
+        """Fetch ``path`` and return the decoded JSON body; see ``_send`` for errors.
+
+        ``params`` join any query ``path`` already carries.
+        """
+        return await self._send("GET", path, params=httpx.URL(path).params.merge(params))
 
     async def post(self, path: str, json: Mapping[str, Any]) -> Any:
         """Post ``json`` to ``path`` and return the decoded JSON body; see ``_send`` for errors."""

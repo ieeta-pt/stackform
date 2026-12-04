@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from string import Formatter
-from typing import Literal
+from typing import Any, Literal
 
 BulkKind = Literal["update", "delete", "create"]
 PagingStrategy = Literal["offset", "keyset"]
@@ -54,14 +54,19 @@ class Choice:
     Attributes:
         arg: Tool argument being restricted.
         path: Upstream list whose items hold the allowed values.
-        key: Field of each listed item holding an allowed value.
+        key: Field of each listed item holding an allowed value; ``None`` when the listed items
+            are the values themselves.
         paging: How ``path`` pages; every page is read. ``None`` for a route answering every record.
     """
 
     arg: str
     path: str
-    key: str = "id"
+    key: str | None = "id"
     paging: Paging | None = None
+
+    def value(self, item: Any) -> str:
+        """The allowed value that ``item`` lists."""
+        return str(item if self.key is None else item[self.key])
 
 
 @dataclass(frozen=True, slots=True)

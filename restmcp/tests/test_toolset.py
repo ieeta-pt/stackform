@@ -93,6 +93,15 @@ async def test_choices_read_every_page(strategy: PagingStrategy, pages: int) -> 
     assert upstream.paths == ["/api/orgs"] * pages + ["/api/orgs/o2/assets"]
 
 
+async def test_scalar_listings_hold_the_choice_values_and_list_as_is(upstream: Upstream) -> None:
+    upstream.responses["/api/orgs"] = httpx.Response(200, json=["o1", "o/2"])
+    scalar = replace(ASSETS, choices=(Choice("org_id", "/orgs", key=None),))
+    tools = toolset(upstream, scalar, Resource("orgs", "Orgs.", path="/orgs"))
+    assert (await tools["list_assets"](org_id="o3"))["restricted"] is True
+    assert "restricted" not in await tools["list_assets"](org_id="o/2")
+    assert await tools["list_orgs"]() == {"items": ["o1", "o/2"]}
+
+
 async def test_omitted_fields_are_stripped_from_list_and_get(orgs: Upstream) -> None:
     record = {"id": "a1", "secret": "x"}
     orgs.responses["/api/orgs/o1/assets"] = httpx.Response(200, json=[record])
@@ -138,6 +147,12 @@ async def test_paging_arguments_reach_the_query(
 ) -> None:
     await toolset(upstream, Resource("items", "Items.", path="/items", paging=paging))["list_items"](**arguments)
     assert dict(upstream.requests[0].url.params) == query
+
+
+async def test_paths_keep_their_query_beside_paging_arguments(upstream: Upstream) -> None:
+    items = Resource("items", "Items.", path="/items/?kind={kind}", paging=Paging("offset", 50, 200))
+    await toolset(upstream, items)["list_items"](kind="a&b")
+    assert dict(upstream.requests[0].url.params) == {"kind": "a&b", "limit": "50", "offset": "0"}
 
 
 @pytest.mark.parametrize(

@@ -29,6 +29,7 @@ from urllib.parse import urlparse
 from .when import WhenExpr
 from ..constants import CRUD_OPERATIONS
 from ..runtime.lifecycle import Lifecycle
+from ..utils.strings import to_pascal_case
 
 _PATH_PARAM = re.compile(r"\{(\w+)\}")
 
@@ -149,6 +150,7 @@ class IRCors:
 
 DEFAULT_FILE_MAX_SIZE = 10 * 1024 ** 2
 DEFAULT_MAX_FILES = 10
+DEFAULT_BULK_MAX = 200
 
 
 @dataclass(frozen=True)
@@ -487,6 +489,25 @@ class IRFileRoute:
 
 
 @dataclass(frozen=True)
+class IRBulkRoute:
+    path: str
+    # Patch keys an update may set; empty leaves the patch to the source route's validation.
+    fields: tuple[str, ...]
+    max: int
+    # The create, update or delete route run once per item, whose access applies.
+    source: IRRoute
+    method: ClassVar[str] = "POST"
+
+    @property
+    def operation(self) -> str:
+        return self.source.operation
+
+    @property
+    def envelope_name(self) -> str:
+        return f"Bulk{self.operation.capitalize()}{to_pascal_case(self.source.collection)}"
+
+
+@dataclass(frozen=True)
 class IRRolesConfig:
     values: tuple[str, ...]
     default: str
@@ -620,6 +641,7 @@ class IRDocument:
     file_stores: dict[str, IRFileStore] = field(default_factory=dict)
     default_file_store: str | None = None
     file_routes: tuple[IRFileRoute, ...] = ()
+    bulk_routes: tuple[IRBulkRoute, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

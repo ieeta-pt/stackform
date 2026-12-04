@@ -17,6 +17,7 @@ _RUNTIME_MODULES = frozenset(
         "access", "dpop", "saml", "claims", "provisioning", "pagination", "fields", "payloads", "files", "multipart",
         "file_requests", "filesystem_store", "s3_store", "sql_types", "operations", "ids", "mongo_operations",
         "sql_operations", "handler_requests", "security_headers", "lifecycle", "mongo_lifecycle", "sql_lifecycle",
+        "bulk",
     }
 )
 

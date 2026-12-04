@@ -1,6 +1,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any
+from functools import cached_property
+from typing import Any, ClassVar
 
 from yaml_api_generator.ir import (
     IRDocumentBinding,
@@ -13,6 +14,7 @@ from yaml_api_generator.ir import (
 from yaml_api_generator.ir.api import CallerDemand, IRDto, IRPagination, IRRolesConfig
 from yaml_api_generator.ir.when import WhenExpr
 from yaml_api_generator.runtime.access import Roles
+from yaml_api_generator.runtime.bulk import Envelope, envelope
 from yaml_api_generator.runtime.lifecycle import Lifecycle
 
 
@@ -102,6 +104,20 @@ class RuntimeFileRouteDescriptor:
 
 
 @dataclass(frozen=True)
+class RuntimeBulkRouteDescriptor:
+    path: str
+    envelope_name: str
+    fields: tuple[str, ...]
+    max: int
+    source: RuntimeRouteDescriptor
+    method: ClassVar[str] = "POST"
+
+    @cached_property
+    def envelope(self) -> type[Envelope]:
+        return envelope(self.envelope_name, self.source.operation, self.max, self.fields)
+
+
+@dataclass(frozen=True)
 class RuntimeAuthConfig:
     enabled: bool
     identity_collections: dict[str, RuntimeIdentityDescriptor]
@@ -145,3 +161,4 @@ class RuntimeContext:
     spec_version: str = "0.2"
     session: RuntimeSessionConfig = field(default_factory=RuntimeSessionConfig)
     file_routes: tuple[RuntimeFileRouteDescriptor, ...] = ()
+    bulk_routes: tuple[RuntimeBulkRouteDescriptor, ...] = ()

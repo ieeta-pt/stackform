@@ -2,6 +2,9 @@ from typing import Any
 
 from dependencies.access import EVERY_ROW, Predicate
 from services.exceptions import NotFoundError, ValidationError
+{% if bulk %}
+from dependencies.bulk import DryRunRepository
+{% endif %}
 {% if auth.has_password_auth or auth.has_api_key_auth %}
 from dependencies.auth import {{ ([auth.has_password_auth and "hash_password", auth.has_api_key_auth and "hash_api_key"] | select | join(", ")) }}
 {% endif %}
@@ -15,6 +18,12 @@ class ServiceBase:
     @property
     def _name(self) -> str:
         return self._repo.COLLECTION
+{% if bulk %}
+
+    def dry_run(self) -> "ServiceBase":
+        """This service over a repository that answers every write without making it."""
+        return type(self)(DryRunRepository(self._repo), principal=self._principal)
+{% endif %}
 
     @staticmethod
     def _strip_internal_fields(document: dict) -> None:

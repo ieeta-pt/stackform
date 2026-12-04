@@ -1108,6 +1108,22 @@
         },
         "routes": {
           "type": "object"
+        },
+        "bulk": {
+          "description": "Bulk routes, each running the sibling route of the same name once per item.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "create": {
+              "$ref": "#/$defs/BulkConfig"
+            },
+            "update": {
+              "$ref": "#/$defs/BulkConfig"
+            },
+            "delete": {
+              "$ref": "#/$defs/BulkConfig"
+            }
+          }
         }
       },
       "if": {
@@ -1193,6 +1209,27 @@
         "pagination": {
           "$ref": "#/$defs/PaginationConfig"
         }
+      }
+    },
+    "BulkConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "max": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "propertyNames": {
+        "not": { "const": "access" },
+        "errorMessage": "a bulk route inherits the access of its source route: remove 'access' and restrict the source route instead"
       }
     },
     "PaginationConfig": {

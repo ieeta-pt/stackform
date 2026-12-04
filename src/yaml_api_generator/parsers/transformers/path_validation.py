@@ -33,7 +33,7 @@ _PARAM_TOKEN = re.compile(r"\{[^/{}]+\}")
 _BASE_PATH = re.compile(r"^(/[A-Za-z0-9._-]+)+$")
 
 
-def _api_prefix(api: dict[str, Any]) -> str:
+def api_prefix(api: dict[str, Any]) -> str:
     base = api.get("basePath", "/api") if isinstance(api, dict) else "/api"
     version = api.get("version", "") if isinstance(api, dict) else ""
     return f"{base}/{version}" if version else base
@@ -66,7 +66,7 @@ def validate_spec_paths(spec: dict[str, Any]) -> list[ConfigError]:
     """Validate base_path well-formedness and full-path/base_path uniqueness."""
     errors: list[ConfigError] = []
     controllers = spec.get("controllers") or {}
-    prefix = _api_prefix(spec.get("api") or {})
+    prefix = api_prefix(spec.get("api") or {})
 
     seen_routes: dict[tuple[str, str], str] = {}
 

@@ -22,6 +22,7 @@ from ..utils import (
     write_runtime_modules,
 )
 from ..validation import (
+    reject_bulk_routes,
     reject_cookie_delivery,
     reject_file_fields,
     reject_idp_trust,
@@ -50,6 +51,7 @@ class RawASGIGenerator(SharedLayersGenerator):
         reject_cookie_delivery(context, "raw")
         reject_external_login(context.auth.providers, "raw")
         reject_file_fields(context, "raw")
+        reject_bulk_routes(context, "raw")
         reject_idp_trust(context, "raw")
         reject_session_refresh(context, "raw")
         reject_unsigned_session_algorithm(context)

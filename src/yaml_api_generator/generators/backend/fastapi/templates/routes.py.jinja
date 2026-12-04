@@ -39,6 +39,12 @@ from dependencies.file_stores import record_files
 {% if operation_routes %}
 from dependencies.handler_requests import HandlerRequest
 {% endif %}
+{% if bulk_routes %}
+from pydantic import ValidationError as PayloadError
+from conflicts import ConflictError
+from dependencies.bulk import BulkItem, envelope, fan_out
+from services.exceptions import NotFoundError, ValidationError
+{% endif %}
 from dependencies.services import get_{{ collection_name }}_service
 {% for where_collection in ns_where.collections %}
 from dependencies.repositories import get_{{ where_collection }}_repository
@@ -89,6 +95,9 @@ router = APIRouter(tags=["{{ collection_name | capitalize_collection }}"])
 {% if files %}
 _files = record_files[{{ collection_name | tojson }}]
 {% endif %}
+{% if bulk_routes %}
+_BULK_OUTCOMES = {NotFoundError: 404, ValidationError: 422, PayloadError: 422, ConflictError: 409}
+{% endif %}
 
 {% macro openapi_extra(route, request_body=none) %}{% set security = route.needs_auth and security_schemes %}{% if security or request_body %}, openapi_extra={{ "{" }}{% if security %}"security": {{ security_schemes }}{% endif %}{% if security and request_body %}, {% endif %}{% if request_body %}"requestBody": {{ request_body }}{% endif %}{{ "}" }}{% endif %}{% endmacro %}
 {% macro auth_param(route) %}{% if auth.enabled and route.needs_auth %}, principal: dict[str, Any]{{ " | None" if route.admits_anonymous }} = Depends({{ route | principal_dependency }}){% endif %}{% endmacro %}
@@ -133,6 +142,43 @@ _files = record_files[{{ collection_name | tojson }}]
 {{ persist(record_call(source, "update", "{" ~ field_name ~ ": value}")) }}
 {% endmacro %}
 {% set file_actions = {"download": download_file, "replace": replace_file, "remove": remove_file} %}
+{# Captures the source handler before a later route of the same name rebinds it #}
+{% macro bulk_handler(bulk_route) %}
+{% set source = bulk_route.source %}
+{% set body_model = source.typed_body_model or source.body_model %}
+_{{ source.handler_name }} = {{ source.operation }}_{{ collection_name }}
+{{ bulk_route.envelope_name }} = envelope({{ bulk_route.envelope_name | tojson }}, {{ source.operation | tojson }}, {{ bulk_route.max }}, {{ bulk_route.fields | py_literal }})
+
+
+@router.post("{{ bulk_route.relative_path }}"{{ openapi_extra(source) }})
+async def bulk_{{ source.operation }}_{{ collection_name }}(batch: {{ bulk_route.envelope_name }}{{ extra_path_params(source) }}{{ request_param(source) }}{{ auth_param(source) }}, {{ svc_dep() }}{{ where_repo_params(source) }}) -> Any:
+    _svc = svc.dry_run() if batch.dryRun else svc
+
+    async def run(item: BulkItem) -> Any:
+        return await _{{ source.handler_name }}(
+{% if source.operation != "create" %}
+            {{ source.record_id_param }}=item.id,
+{% endif %}
+{% if body_model %}
+            payload={{ body_model }}.model_validate(item.body),
+{% endif %}
+{% for name in source.path_params if name != source.record_id_param %}
+            {{ name }}={{ name }},
+{% endfor %}
+{% if source.needs_request %}
+            request=request,
+{% endif %}
+{% if auth.enabled and source.needs_auth %}
+            principal=principal,
+{% endif %}
+            svc=_svc,
+{% for where_collection in source.where_collections %}
+            _where_{{ where_collection }}_repo=_where_{{ where_collection }}_repo,
+{% endfor %}
+        )
+
+    return await fan_out(batch, run, _BULK_OUTCOMES)
+{% endmacro %}
 {% macro prepare_inputs(route, paths, body_expr) %}
 {% if route.service_input or route.service_forwarding %}
     try:
@@ -359,6 +405,11 @@ async def delete_{{ collection_name }}({{ route.record_id_param }}: str{{ extra_
 
 
 {% endif %}
+{% for bulk_route in bulk_routes if bulk_route.source is sameas route %}
+{{ bulk_handler(bulk_route) }}
+
+
+{% endfor %}
 {% endfor %}
 {% for file_route in file_routes %}
 {% set source = file_route.source %}

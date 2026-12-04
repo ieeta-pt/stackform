@@ -60,7 +60,7 @@ class FileBuilder:
         return FileRouteDescriptor(
             action=route.action,
             method=route.method,
-            relative_path=source.relative_path + route.path.removeprefix(source.path),
+            relative_path=source.relative(route.path),
             collection=route.collection,
             field=document.collections[route.collection].files[route.field],
             item=route.item,

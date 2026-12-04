@@ -24,3 +24,25 @@ jobs:
 
       - name: Run the unit suite
         run: uv run --python ${{ matrix.python-version }} pytest -m "not integration" -q
+
+  restmcp:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install restmcp
+        run: uv sync --locked --package restmcp --python ${{ matrix.python-version }}
+
+      - name: Run the restmcp suite
+        run: uv run --package restmcp --python ${{ matrix.python-version }} pytest restmcp/tests -q
+
+      - name: Type-check restmcp
+        run: uv run --package restmcp --python ${{ matrix.python-version }} mypy --strict restmcp/src

@@ -435,8 +435,12 @@ class FastAPIGenerator(TemplateBasedGenerator):
             *(MONGO_RUNTIME_MODULES if uses_mongo else ()),
             *(SQL_RUNTIME_MODULES if uses_sql else ()),
             *(("security_headers",) if context.app.security_headers else ()),
+            "outcomes",
             *(("bulk",) if context.bulk_routes else ()),
         )))
+        (deps_dir / "error_outcomes.py").write_text(
+            env.get_template("error_outcomes.py.jinja").render(bulk=bool(context.bulk_routes))
+        )
         self._render_file_dependencies(env, context, deps_dir)
 
         init_imports: list[str] = []

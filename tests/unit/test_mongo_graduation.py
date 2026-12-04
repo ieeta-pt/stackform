@@ -23,7 +23,7 @@ from yaml_api_generator.parsers.yaml_parser import ConfigErrors
 from yaml_api_generator.server.common.loader import SchemaManagement, create_repositories
 from yaml_api_generator.server.common.repositories import MongoRepository
 from yaml_api_generator.server.common.repositories.sql import SQLRepository
-from yaml_api_generator.runtime import lifecycle
+from yaml_api_generator.runtime import lifecycle, outcomes
 
 
 _SPEC = """
@@ -124,18 +124,6 @@ class TestPerFamilyGraduation:
         assert SchemaManagement.for_spec(spec) == SchemaManagement()
 
 
-class _NotFound(Exception):
-    pass
-
-
-class _Invalid(Exception):
-    pass
-
-
-class _Conflict(Exception):
-    pass
-
-
 async def _noop() -> None:
     return None
 
@@ -160,14 +148,11 @@ def _generated_app_dependencies(initialize_indexes) -> dict[str, types.ModuleTyp
             "dependencies.postgres", connect_db=_noop, close_db=_noop
         ),
         "dependencies.security_headers": security_headers,
+        "dependencies.outcomes": outcomes,
+        "dependencies.error_outcomes": _stub("dependencies.error_outcomes", ERROR_OUTCOMES={}),
         "dependencies.lifecycle": lifecycle,
         "dependencies.repositories": _stub(
             "dependencies.repositories", expiring_purges=lambda: []
-        ),
-        "conflicts": _stub("conflicts", ConflictError=_Conflict),
-        "services": _stub("services"),
-        "services.exceptions": _stub(
-            "services.exceptions", NotFoundError=_NotFound, ValidationError=_Invalid
         ),
         "settings": _stub("settings", settings=SimpleNamespace(PORT=8000)),
         "routes": _stub("routes", api_router=APIRouter()),

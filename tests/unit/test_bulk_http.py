@@ -23,12 +23,19 @@ entities:
       id: { type: id }
       title: { type: string, required: true, unique: true }
       ownerId: { type: string }
+  comment:
+    fields:
+      id: { type: id }
+      postId: { type: string }
+      text: { type: string }
 repositories:
   users: { entity: user }
   posts: { entity: post }
+  comments: { entity: comment }
 services:
   users: { repository: users }
   posts: { repository: posts }
+  comments: { repository: comments }
 controllers:
   users:
     service: users
@@ -61,6 +68,14 @@ controllers:
     bulk:
       create: { max: 3 }
       update: { fields: [title] }
+      delete: {}
+  comments:
+    base_path: /posts
+    routes:
+      create: { service: comments, method: POST, path: "/{postId}/comments", access: public }
+      delete: { service: comments, method: DELETE, path: "/{postId}/comments/{id}", access: public }
+    bulk:
+      create: {}
       delete: {}
 """
 
@@ -113,6 +128,18 @@ def test_update_answers_each_item_as_its_single_route(client, accounts):
     }
     assert body["results"][0]["record"]["title"] == "u-done"
     assert [result["id"] for result in body["results"]] == [*mine, *theirs, MISSING]
+
+
+def test_item_messages_match_their_single_route(client, accounts):
+    ann, ann_id = accounts["ann@x.io"]
+    single = client.post("/api/posts", json={"ownerId": ann_id}, auth=ann)
+    missing = client.delete(f"/api/posts/{MISSING}", auth=ann)
+
+    bulk = client.post("/api/posts/bulk/create", json={"items": [{"ownerId": ann_id}]}, auth=ann)
+    deleted = client.post("/api/posts/bulk/delete", json={"ids": [MISSING]}, auth=ann)
+
+    assert bulk.json()["results"][0]["message"] == single.json()["detail"]
+    assert deleted.json()["results"][0]["message"] == missing.json()["detail"]
 
 
 def test_update_reports_a_unique_conflict_per_item(client, accounts):
@@ -171,6 +198,16 @@ def test_dry_run_reports_outcomes_and_writes_nothing(client, accounts):
     assert (update.json()["dryRun"], _codes(update), _codes(delete), _codes(create)) == (True, [200, 404], [200], [200])
     assert update.json()["results"][0]["record"]["title"] == "r-2"
     assert _titles(client) == before
+
+
+def test_nested_routes_keep_their_parent_in_the_path(client):
+    created = client.post("/api/posts/p1/comments/bulk/create", json={"items": [{"text": "hi"}]})
+    comment = created.json()["results"][0]["record"]
+
+    wrong = client.post("/api/posts/p2/comments/bulk/delete", json={"ids": [comment["id"]]})
+    right = client.post("/api/posts/p1/comments/bulk/delete", json={"ids": [comment["id"]]})
+
+    assert (comment["postId"], _codes(wrong), _codes(right)) == ("p1", [404], [200])
 
 
 @pytest.mark.parametrize(

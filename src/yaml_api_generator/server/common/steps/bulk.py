@@ -1,7 +1,8 @@
 """Run the source route of a bulk route once per item of its envelope."""
 
-from yaml_api_generator.runtime.bulk import BulkItem, DryRunRepository, Envelope, Outcomes, fan_out
+from yaml_api_generator.runtime.bulk import BulkItem, DryRunRepository, Envelope, fan_out
 from yaml_api_generator.runtime.file_requests import parsed
+from yaml_api_generator.runtime.outcomes import Outcomes
 
 from ..pipeline import Pipeline
 from ..request_context import RequestContext

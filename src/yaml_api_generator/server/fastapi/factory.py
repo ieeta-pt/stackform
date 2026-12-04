@@ -11,7 +11,7 @@ from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field, create_model
 
-from yaml_api_generator.runtime.bulk import status_code
+from yaml_api_generator.runtime.outcomes import outcome_of
 from yaml_api_generator.runtime.dpop import DPoPProofFactory
 from yaml_api_generator.runtime.payloads import (
     CONSTRAINTS,
@@ -745,7 +745,8 @@ async def _execute(
             upload=upload,
         )
     except (*ERROR_OUTCOMES, FileError) as error:
-        raise HTTPException(status_code=status_code(error, ERROR_OUTCOMES), detail=str(error)) from error
+        outcome = outcome_of(error, ERROR_OUTCOMES)
+        raise HTTPException(status_code=outcome.code, detail=outcome.detail(error)) from error
     return ctx
 
 

@@ -72,6 +72,8 @@ request order:
   `200`, `403`, `404`, `409` (unique conflict), `422` (invalid record) or `500`.
   Its `status` is one of `ok`, `forbidden`, `not_found`, `conflict`, `invalid`
   and `error`.
+- A failed item's `message` is the `detail` the single route would have
+  answered; a `500` says only `Internal Server Error`.
 - Update and create results carry the stored `record` on success. Delete
   results carry none.
 - Update and delete results carry the item's `id`. Create results carry only

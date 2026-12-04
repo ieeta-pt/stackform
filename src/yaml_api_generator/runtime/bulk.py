@@ -5,17 +5,18 @@ single route would have answered. A 401 answers the whole request.
 """
 
 import logging
+from abc import abstractmethod
 from collections import Counter
-from collections.abc import Awaitable, Callable, Iterator, Mapping
+from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass
 from typing import Annotated, Any, ClassVar
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, create_model
 
+from .outcomes import INTERNAL_ERROR, Outcomes, outcome_of
+
 STATUSES = {200: "ok", 403: "forbidden", 404: "not_found", 409: "conflict", 422: "invalid"}
 SUMMARY_KEYS = {"ok": "ok", "forbidden": "forbidden", "not_found": "notFound", "invalid": "invalid", "conflict": "conflict", "error": "error"}
-
-Outcomes = Mapping[type[BaseException], int]
 
 logger = logging.getLogger(__name__)
 
@@ -53,21 +54,21 @@ class Envelope(BaseModel):
     dryRun: bool = False
 
     @classmethod
-    def sized(cls, name: str, limit: int, fields: tuple[str, ...]) -> type["Envelope"]:
-        raise NotImplementedError
+    @abstractmethod
+    def sized(cls, name: str, limit: int, fields: tuple[str, ...]) -> type["Envelope"]: ...
 
-    def each(self) -> Iterator[BulkItem]:
-        raise NotImplementedError
+    @abstractmethod
+    def each(self) -> Iterator[BulkItem]: ...
 
 
 class CreateEnvelope(Envelope):
     items: list[dict[str, Any]]
 
     @classmethod
-    def sized(cls, name, limit, fields):
+    def sized(cls, name: str, limit: int, fields: tuple[str, ...]) -> type[Envelope]:
         return create_model(name, __base__=cls, items=(_batch(dict[str, Any], limit), ...))
 
-    def each(self):
+    def each(self) -> Iterator[BulkItem]:
         return (BulkItem(index, item) for index, item in enumerate(self.items))
 
 
@@ -76,7 +77,7 @@ class UpdateEnvelope(Envelope):
     patch: BaseModel
 
     @classmethod
-    def sized(cls, name, limit, fields):
+    def sized(cls, name: str, limit: int, fields: tuple[str, ...]) -> type[Envelope]:
         patch = create_model(
             f"{name}Patch",
             __config__=ConfigDict(extra="forbid" if fields else "allow"),
@@ -86,7 +87,7 @@ class UpdateEnvelope(Envelope):
             name, __base__=cls, ids=(_batch(str, limit, AfterValidator(_distinct)), ...), patch=(patch, ...)
         )
 
-    def each(self):
+    def each(self) -> Iterator[BulkItem]:
         patch = self.patch.model_dump(exclude_unset=True)
         return (BulkItem(index, dict(patch), id) for index, id in enumerate(self.ids))
 
@@ -97,10 +98,10 @@ class DeleteEnvelope(Envelope):
     ids: list[str]
 
     @classmethod
-    def sized(cls, name, limit, fields):
+    def sized(cls, name: str, limit: int, fields: tuple[str, ...]) -> type[Envelope]:
         return create_model(name, __base__=cls, ids=(_batch(str, limit, AfterValidator(_distinct)), ...))
 
-    def each(self):
+    def each(self) -> Iterator[BulkItem]:
         return (BulkItem(index, None, id) for index, id in enumerate(self.ids))
 
 
@@ -113,14 +114,6 @@ ENVELOPES: dict[str, type[Envelope]] = {
 
 def envelope(name: str, operation: str, limit: int, fields: tuple[str, ...] = ()) -> type[Envelope]:
     return ENVELOPES[operation].sized(name, limit, fields)
-
-
-def status_code(error: BaseException, outcomes: Outcomes) -> int | None:
-    """The status ``error`` answers: its own ``status_code``, else that of its first kind in ``outcomes``."""
-    code = getattr(error, "status_code", None)
-    if isinstance(code, int):
-        return code
-    return next((code for kind, code in outcomes.items() if isinstance(error, kind)), None)
 
 
 async def fan_out(
@@ -141,12 +134,13 @@ async def _outcome(
     try:
         record = await run(item)
     except Exception as error:
-        code = status_code(error, outcomes)
-        if code == 401:
-            raise
-        if code is None:
+        outcome = outcome_of(error, outcomes)
+        if outcome is None:
             logger.exception("bulk item %s failed", item.index)
-        return item.result(code or 500, message=getattr(error, "detail", None) or str(error))
+        answer = outcome or INTERNAL_ERROR
+        if answer.code == 401:
+            raise
+        return item.result(answer.code, message=answer.detail(error))
     return item.result(200, record=record if reports else None)
 
 

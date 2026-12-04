@@ -21,15 +21,18 @@ uv add "restmcp @ git+https://github.com/ieeta-pt/stackform@restmcp-v0.1.0#subdi
 ```python
 from typing import Any
 
-from restmcp import BulkOp, Choice, McpSettings, Paging, Product, Resource, RestClient, Tool, serve
+from restmcp import BulkOp, Choice, McpSettings, Paging, Product, Resource, RestClient, Tool, format_path, serve
 
 
 class Settings(McpSettings, env_prefix="TRUSTRISK_MCP_"):
     pass
 
 
+ORG = Choice("org_id", "/orgs")
+
+
 async def risk_matrix(client: RestClient, org_id: str) -> dict[str, Any]:
-    return await client.get(f"/orgs/{org_id}/risk-matrix")
+    return await client.get(format_path("/orgs/{org_id}/risk-matrix", {"org_id": org_id}))
 
 
 PRODUCT = Product(
@@ -45,11 +48,11 @@ PRODUCT = Product(
             fallback_paths=("/orgs/{org_id}/my-risks",),
             paging=Paging("keyset", default=50, max=200, sort=("name", "-name")),
             omit=frozenset({"internalNotes"}),
-            choices=(Choice("org_id", "/orgs"),),
+            choices=(ORG,),
             writes=(BulkOp("update", "/orgs/{org_id}/risks/bulk/update", fields=("status", "ownerId")),),
         ),
     ),
-    tools=(Tool("risk_matrix", "The organization's risk matrix.", risk_matrix),),
+    tools=(Tool("risk_matrix", "The organization's risk matrix.", risk_matrix, choices=(ORG,)),),
 )
 
 if __name__ == "__main__":
@@ -105,7 +108,9 @@ Every field is read from `<prefix><FIELD>`, for example `TRUSTRISK_MCP_API_URL`.
 - A `Choice` restricts an argument to the `key` values of the caller's own listing of
   `path`, or to the listed values themselves when `key` is `None`. A value outside it is
   restricted without calling the resource. With `Choice.paging`, every page is read, `max`
-  records at a time. Listings are cached per caller for five minutes.
+  records at a time. Listings are cached per caller for five minutes. Custom tools declare
+  `choices` too and share that cache; `format_path` fills their paths, percent-encoding each
+  value as the generated tools do.
 - `whoami` reads subject, email, organization, realm roles and scopes from the verified token,
   without calling the API.
 

@@ -14,7 +14,6 @@ from dataclasses import dataclass
 from functools import partial
 from hashlib import sha256
 from typing import Annotated, Any, Literal, TypeVar
-from urllib.parse import quote
 
 from cachetools import TTLCache
 from mcp.types import ToolAnnotations
@@ -31,6 +30,7 @@ from restmcp.resource import (
     Paging,
     PagingStrategy,
     Resource,
+    format_path,
     placeholders,
 )
 
@@ -116,10 +116,6 @@ def _without(record: Result, omit: frozenset[str]) -> Result:
 def _listed(item: Any, omit: frozenset[str]) -> Any:
     """A listed record without the ``omit`` fields; a listed scalar has none and passes through."""
     return _without(item, omit) if isinstance(item, dict) else item
-
-
-def _format(path: str, args: Mapping[str, Any]) -> str:
-    return path.format_map({name: quote(str(args[name]), safe="") for name in placeholders(path)})
 
 
 def _path_parameters(path: str) -> list[inspect.Parameter]:
@@ -258,7 +254,8 @@ def _read_refusal(name: str) -> str:
 
 class ResourceToolset:
     """Builds ``list_<name>`` for each list path and ``get_<name>`` for each item path, plus
-    ``bulk_<op>_<name>`` for each declared write when writes are allowed.
+    ``bulk_<op>_<name>`` for each declared write when writes are allowed, and binds hand-written
+    tools so their choices share the same per-caller cache.
 
     Tool signatures are generated rather than hand-written, so adding a resource is a one-line
     table entry. Arguments are the placeholders of the tool's own path.
@@ -295,7 +292,7 @@ class ResourceToolset:
                 page = _page(await self._client.get(listed, params=query))
                 return {**page, "items": [_listed(item, resource.omit) for item in page["items"]]}
 
-            paths = [_format(p, args) for p in (path, *resource.fallback_paths)]
+            paths = [format_path(p, args) for p in (path, *resource.fallback_paths)]
             return await self._guarded(resource, args, paths, fetch, _read_refusal(resource.name))
 
         strategy = resource.paging.strategy if resource.paging else None
@@ -313,7 +310,7 @@ class ResourceToolset:
                 return _without(await self._client.get(item), resource.omit)
 
             return await self._guarded(
-                resource, args, [_format(item_path, args)], fetch, _read_refusal(resource.name)
+                resource, args, [format_path(item_path, args)], fetch, _read_refusal(resource.name)
             )
 
         return ToolSpec(
@@ -332,7 +329,7 @@ class ResourceToolset:
             return await self._guarded(
                 resource,
                 args,
-                [_format(write.path, args)],
+                [format_path(write.path, args)],
                 partial(self._client.post, json=body),
                 f"Bulk {write.op} of {resource.name} is not allowed for the caller's role; "
                 "nothing was changed.",
@@ -345,6 +342,32 @@ class ResourceToolset:
             f"record; nothing is written while dry_run is true. {DRY_RUN_PROTOCOL}",
             _with_signature(run, [*_path_parameters(write.path), *payload, _DRY_RUN]),
             shape.annotations,
+        )
+
+    def bind(self, tool: Tool) -> ToolSpec:
+        """Turn a hand-written tool into a spec that checks its choices, then calls ``fn`` with the
+        client injected into its ``RestClient`` parameters."""
+        signature = inspect.signature(tool.fn, eval_str=True)
+        injected = {
+            name: self._client for name, p in signature.parameters.items() if p.annotation is RestClient
+        }
+
+        async def call(**args: Any) -> Any:
+            await self._check(tool.choices, args)
+            return await tool.fn(**args, **injected)
+
+        async def run(**args: Any) -> Any:
+            return await _refusing(call(**args), _read_refusal(tool.name))
+
+        return ToolSpec(
+            tool.name,
+            tool.description,
+            _with_signature(
+                run,
+                [p for p in signature.parameters.values() if p.name not in injected],
+                signature.return_annotation,
+            ),
+            ToolAnnotations(readOnlyHint=tool.read_only),
         )
 
     async def _guarded(
@@ -361,14 +384,18 @@ class ResourceToolset:
     async def _first_allowed(
         self, resource: Resource, args: Mapping[str, Any], paths: Sequence[str], send: Send
     ) -> Result:
-        for choice in resource.choices:
-            if choice.arg in args and str(args[choice.arg]) not in await self._allowed(choice):
-                raise RestrictedError(choice.arg)
+        await self._check(resource.choices, args)
         *preferred, last = paths
         for path in preferred:
             with suppress(RestrictedError):
                 return await send(path)
         return await send(last)
+
+    async def _check(self, choices: Sequence[Choice], args: Mapping[str, Any]) -> None:
+        """Raise ``RestrictedError`` when an argument holds a value its choice does not list."""
+        for choice in choices:
+            if choice.arg in args and str(args[choice.arg]) not in await self._allowed(choice):
+                raise RestrictedError(choice.arg)
 
     async def _allowed(self, choice: Choice) -> frozenset[str]:
         """Values ``choice`` reads from the caller's listing of ``choice.path``, cached per token."""
@@ -393,22 +420,3 @@ class ResourceToolset:
             yield page["items"]
             query = _NEXT_PAGE[paging.strategy](page, read)
 
-
-def bind(tool: Tool, client: RestClient) -> ToolSpec:
-    """Turn a hand-written tool into a spec, injecting ``client`` into its ``RestClient`` parameters."""
-    signature = inspect.signature(tool.fn, eval_str=True)
-    injected = {name: client for name, p in signature.parameters.items() if p.annotation is RestClient}
-
-    async def run(**args: Any) -> Any:
-        return await _refusing(tool.fn(**args, **injected), _read_refusal(tool.name))
-
-    return ToolSpec(
-        tool.name,
-        tool.description,
-        _with_signature(
-            run,
-            [p for p in signature.parameters.values() if p.name not in injected],
-            signature.return_annotation,
-        ),
-        ToolAnnotations(readOnlyHint=tool.read_only),
-    )

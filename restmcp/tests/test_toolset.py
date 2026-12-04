@@ -5,7 +5,6 @@ import httpx
 import pytest
 from mcp.server.fastmcp.tools import Tool as FastTool
 from restmcp.resource import PagingStrategy
-from restmcp.toolset import bind
 
 from restmcp import (
     DRY_RUN_PROTOCOL,
@@ -16,16 +15,18 @@ from restmcp import (
     ResourceToolset,
     RestClient,
     Tool,
+    format_path,
 )
 from tests.conftest import CALLER, Upstream, rest_client, toolset
 
+ORGS = Choice("org_id", "/orgs")
 ASSETS = Resource(
     "assets",
     "Assets.",
     path="/orgs/{org_id}/assets",
     item_path="/orgs/{org_id}/assets/{asset_id}",
     omit=frozenset({"secret"}),
-    choices=(Choice("org_id", "/orgs"),),
+    choices=(ORGS,),
 )
 RISKS = Resource("risks", "Risks.", path="/risks", fallback_paths=("/team-risks", "/my-risks"))
 WRITABLE = Resource(
@@ -243,11 +244,23 @@ async def test_bulk_refusal_is_restricted(upstream: Upstream) -> None:
     assert "nothing was changed" in result["message"]
 
 
-async def test_bound_tools_receive_the_client_hidden_from_the_schema(upstream: Upstream) -> None:
-    async def summary(client: RestClient, org_id: str) -> dict[str, Any]:
-        return {"org": org_id, "assets": await client.get(f"/orgs/{org_id}/assets")}
+async def summary(client: RestClient, org_id: str) -> dict[str, Any]:
+    assets = await client.get(format_path("/orgs/{org_id}/assets", {"org_id": org_id}))
+    return {"org": org_id, "assets": assets}
 
-    spec = bind(Tool("summary", "Summary.", summary), rest_client(upstream))
+
+async def test_bound_tools_receive_the_client_hidden_from_the_schema(upstream: Upstream) -> None:
+    spec = ResourceToolset(rest_client(upstream), ()).bind(Tool("summary", "Summary.", summary))
     assert set(schema(spec.fn)["properties"]) == {"org_id"}
     assert await spec.fn(org_id="o1") == {"org": "o1", "assets": []}
     assert spec.annotations.readOnlyHint is True
+
+
+async def test_bound_tools_check_their_choices_through_the_shared_cache(orgs: Upstream) -> None:
+    tools = ResourceToolset(rest_client(orgs), (ASSETS,))
+    bound = tools.bind(Tool("summary", "Summary.", summary, choices=(ORGS,))).fn
+    listed = {spec.name: spec.fn for spec in tools.tools()}["list_assets"]
+    await listed(org_id="o1")
+    assert (await bound(org_id="o1"))["org"] == "o1"
+    assert (await bound(org_id="o2"))["restricted"] is True
+    assert orgs.paths == ["/api/orgs", "/api/orgs/o1/assets", "/api/orgs/o1/assets"]

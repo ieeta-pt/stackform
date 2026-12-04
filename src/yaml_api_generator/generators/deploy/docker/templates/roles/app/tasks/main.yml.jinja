@@ -29,6 +29,14 @@
     dest: /opt/{{ ctx.name }}/.env
     mode: '0600'
 {% endif %}
+{% if ctx.mcp %}
+
+- name: Render mcp.env on remote
+  template:
+    src: mcp.env.j2
+    dest: /opt/{{ ctx.name }}/mcp.env
+    mode: '0600'
+{% endif %}
 
 - name: Start app
   community.docker.docker_compose_v2:

@@ -70,12 +70,10 @@ services:
   {% if ctx.mcp %}
   mcp:
     build: ./mcp
-    environment:
-      {% for line in ctx.mcp.environment %}
-      - {{ line }}
-      {% endfor %}
+    env_file:
+      - mcp.env
     ports:
-      - "{{ ctx.mcp.published_port }}:{{ ctx.mcp.published_port }}"
+      - "${MCP_PORT:-{{ ctx.mcp.server.port }}}:{{ ctx.mcp.server.port }}"
     depends_on:
       - app
     restart: unless-stopped

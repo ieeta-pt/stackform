@@ -15,11 +15,12 @@ This directory contains Docker deployment configuration for trustrisk.
 Edit the `.env` file with your configuration:
 
 ```bash
-TRUSTRISK_MCP_ISSUER_URL=your_value_here
-TRUSTRISK_MCP_CLIENT_SECRET=your_value_here
 MONGO_URI=mongodb://mongodb:27017
 MONGO_DB=trustrisk
 ```
+
+The `mcp` service reads `mcp.env` instead, never `.env`. Copy `mcp.env.example`
+to `mcp.env`, then set `TRUSTRISK_MCP_ISSUER_URL` and `TRUSTRISK_MCP_CLIENT_SECRET`.
 
 ### 2. Start Services
 
@@ -48,10 +49,12 @@ docker compose logs -f
 
 
 - **mcp**: MCP server reading the API with each caller's exchanged token
-  - Port: 8002
+  - Port: 8002, published on `${MCP_PORT:-8002}`
   - Built from: `mcp/`, locked once with `uv lock --project mcp`
   - API: `http://app:8000/api/v1`
-  - Client secret: the playbook reads `.secrets/TRUSTRISK_MCP_CLIENT_SECRET`; put the identity provider's secret there first, or a random one is generated
+  - Settings: `mcp.env`; the playbook renders it from inventory variables of the same names, falling back to the defaults in `mcp.env.example`
+  - Issuer URL: the playbook fails unless the inventory sets `TRUSTRISK_MCP_ISSUER_URL`
+  - Client secret: the playbook fails unless `.secrets/TRUSTRISK_MCP_CLIENT_SECRET` holds the identity provider's secret
   - Bulk writes: off until `TRUSTRISK_MCP_ALLOW_WRITES=true`
 
 - **mongodb**: mongodb database (`mongo:8`)
@@ -91,8 +94,6 @@ is the opt-in upgrade path.
    (Ansible auto-loads this file for every host):
 
    ```yaml
-   TRUSTRISK_MCP_ISSUER_URL: "your_secret_value"
-   TRUSTRISK_MCP_CLIENT_SECRET: "your_secret_value"
    ```
 
 2. Encrypt the file so it is safe to commit:

@@ -14,16 +14,11 @@
       - "--exclude=playbook.yml"
       - "--exclude=inventory.yml"
 
-- name: Generate deploy-time secrets
-  set_fact:
-    generated_secrets: "{{ generated_secrets | default({}) | combine({item: lookup('ansible.builtin.password', playbook_dir + '/.secrets/' + item + ' length=43 chars=ascii_letters,digits')}) }}"
-  loop:
-    - TRUSTRISK_MCP_CLIENT_SECRET
 
-- name: Render .env on remote
+- name: Render mcp.env on remote
   template:
-    src: env.j2
-    dest: /opt/trustrisk/.env
+    src: mcp.env.j2
+    dest: /opt/trustrisk/mcp.env
     mode: '0600'
 
 - name: Start app

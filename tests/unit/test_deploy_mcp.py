@@ -17,7 +17,14 @@ from yaml_api_generator.parsers.yaml_parser import generate_ir
 SPEC = FIXTURES_DIR / "mcp" / "trustrisk.yaml"
 PREFIX = "TRUSTRISK_MCP_"
 CLIENT_SECRET = f"{PREFIX}CLIENT_SECRET"
+ISSUER_URL = f"{PREFIX}ISSUER_URL"
+AUDIENCE = f"{PREFIX}AUDIENCE"
 ALLOW_WRITES = f"{PREFIX}ALLOW_WRITES"
+ISSUER = "https://idp.example/realms/trustrisk"
+MCP_ENV = "mcp.env"
+
+requires_docker = pytest.mark.skipif(shutil.which("docker") is None, reason="docker is not installed")
+requires_ansible = pytest.mark.skipif(shutil.which("ansible") is None, reason="ansible is not installed")
 
 
 def _without_mcp(spec):
@@ -40,32 +47,33 @@ def _compose(bundle: Path) -> dict:
     return yaml.safe_load((bundle / "docker-compose.yml").read_text())
 
 
+def _read_env(path: Path) -> dict[str, str]:
+    return dict(line.split("=", 1) for line in path.read_text().splitlines())
+
+
 @pytest.mark.parametrize("case", CASES)
 def test_bundle_matches_the_snapshot(case, tmp_path):
     assert_matches_snapshot(_bundle(case, tmp_path / "deploy"), SNAPSHOTS / "deploy" / case)
 
 
-def test_mcp_service_runs_the_generated_server_next_to_the_backend(tmp_path):
+def test_mcp_service_reads_only_its_own_env_file(tmp_path):
     assert _compose(_bundle("mcp", tmp_path))["services"]["mcp"] == {
         "build": "./mcp",
-        "environment": [
-            f"{PREFIX}API_URL=${{{PREFIX}API_URL:-http://app:8000/api/v1}}",
-            f"{PREFIX}RESOURCE_URL=${{{PREFIX}RESOURCE_URL:-https://mcp.trustiant.example/trustrisk/mcp}}",
-            f"{PREFIX}CLIENT_ID=${{{PREFIX}CLIENT_ID:-trustrisk-mcp}}",
-            f"{PREFIX}AUDIENCE=${{{PREFIX}AUDIENCE:-trustrisk}}",
-            f"{PREFIX}SCOPE=${{{PREFIX}SCOPE:-mcp:trustrisk}}",
-            f"{PREFIX}PORT=${{{PREFIX}PORT:-8002}}",
-            f"{PREFIX}ISSUER_URL=${{{PREFIX}ISSUER_URL}}",
-            f"{CLIENT_SECRET}=${{{CLIENT_SECRET}}}",
-            ALLOW_WRITES,
-        ],
-        "ports": [f"${{{PREFIX}PORT:-8002}}:${{{PREFIX}PORT:-8002}}"],
+        "env_file": [MCP_ENV],
+        "ports": ["${MCP_PORT:-8002}:8002"],
         "depends_on": ["app"],
         "restart": "unless-stopped",
     }
 
 
-def test_client_secret_is_a_deploy_secret_without_a_value(tmp_path):
+def test_mcp_settings_stay_out_of_the_backend_env(tmp_path):
+    bundle = _bundle("mcp", tmp_path)
+
+    for backend_env in (".env.example", "roles/app/templates/env.j2"):
+        assert PREFIX not in (bundle / backend_env).read_text()
+
+
+def test_client_secret_is_read_from_the_provider_issued_file(tmp_path):
     bundle = _bundle("mcp", tmp_path)
     assignments = {
         line.strip(" -")
@@ -76,44 +84,86 @@ def test_client_secret_is_a_deploy_secret_without_a_value(tmp_path):
 
     assert assignments == {
         f"{CLIENT_SECRET}=",
-        f"{CLIENT_SECRET}=your_value_here",
-        f"{CLIENT_SECRET}=${{{CLIENT_SECRET}}}",
-        f"{CLIENT_SECRET}={{{{ generated_secrets['{CLIENT_SECRET}'] }}}}",
+        f"{CLIENT_SECRET}={{{{ lookup('ansible.builtin.file', playbook_dir + '/.secrets/{CLIENT_SECRET}') }}}}",
     }
 
 
-def test_allow_writes_is_left_to_the_environment(tmp_path):
-    bundle = _bundle("mcp", tmp_path)
-
-    assert ALLOW_WRITES not in (bundle / ".env.example").read_text()
-    assert ALLOW_WRITES not in (bundle / "roles" / "app" / "templates" / "env.j2").read_text()
-
-
-def _resolved_mcp_environment(bundle: Path, **overrides: str) -> dict[str, str | None]:
+def _resolved_services(bundle: Path, **settings: str) -> dict[str, dict]:
     generate_mcp(generate_ir(yaml.safe_load(SPEC.read_text()), SPEC.parent).ir, bundle / "mcp")
     shutil.copy(bundle / ".env.example", bundle / ".env")
-    env = {"PATH": "/usr/bin:/bin", **overrides}
+    env = {**_read_env(bundle / "mcp.env.example"), ISSUER_URL: ISSUER, CLIENT_SECRET: "s3cr3t", **settings}
+    (bundle / MCP_ENV).write_text("".join(f"{name}={value}\n" for name, value in env.items()))
     config = subprocess.run(
         ["docker", "compose", "config", "--format", "json"],
-        cwd=bundle, env=env, check=True, capture_output=True, text=True,
+        cwd=bundle, env={"PATH": "/usr/bin:/bin"}, check=True, capture_output=True, text=True,
     )
-    return json.loads(config.stdout)["services"]["mcp"]["environment"]
+    return json.loads(config.stdout)["services"]
 
 
-@pytest.mark.skipif(shutil.which("docker") is None, reason="docker is not installed")
-def test_compose_config_validates_with_spec_defaults(tmp_path):
-    environment = _resolved_mcp_environment(_bundle("mcp", tmp_path))
+@requires_docker
+def test_compose_config_defaults_to_the_spec(tmp_path):
+    environment = _resolved_services(_bundle("mcp", tmp_path))["mcp"]["environment"]
 
-    assert environment[f"{PREFIX}AUDIENCE"] == "trustrisk"
+    assert environment[AUDIENCE] == "trustrisk"
     assert environment[f"{PREFIX}API_URL"] == "http://app:8000/api/v1"
-    assert environment[ALLOW_WRITES] is None
+    assert environment[ALLOW_WRITES] == "false"
 
 
-@pytest.mark.skipif(shutil.which("docker") is None, reason="docker is not installed")
-def test_environment_overrides_the_spec_defaults(tmp_path):
-    environment = _resolved_mcp_environment(
-        _bundle("mcp", tmp_path), **{f"{PREFIX}AUDIENCE": "trustrisk-staging", ALLOW_WRITES: "true"}
+@requires_docker
+def test_compose_config_keeps_the_mcp_settings_out_of_the_backend(tmp_path):
+    services = _resolved_services(_bundle("mcp", tmp_path))
+
+    assert services["mcp"]["environment"][CLIENT_SECRET] == "s3cr3t"
+    assert not [name for name in services["app"]["environment"] if name.startswith(PREFIX)]
+
+
+@requires_docker
+def test_mcp_env_overrides_the_spec_defaults(tmp_path):
+    environment = _resolved_services(
+        _bundle("mcp", tmp_path), **{AUDIENCE: "trustrisk-staging", ALLOW_WRITES: "true"}
+    )["mcp"]["environment"]
+
+    assert environment[AUDIENCE] == "trustrisk-staging"
+    assert environment[ALLOW_WRITES] == "true"
+
+
+def _render_mcp_env(bundle: Path, client_secret: str | None, **variables: str) -> subprocess.CompletedProcess:
+    if client_secret is not None:
+        (bundle / ".secrets").mkdir()
+        (bundle / ".secrets" / CLIENT_SECRET).write_text(client_secret)
+    template = bundle / "roles" / "app" / "templates" / "mcp.env.j2"
+    return subprocess.run(
+        [
+            "ansible", "localhost", "--connection", "local", "--inventory", "localhost,",
+            "--playbook-dir", str(bundle), "--module-name", "ansible.builtin.template",
+            "--args", f"src={template} dest={bundle / MCP_ENV}", "--extra-vars", json.dumps(variables),
+        ],
+        capture_output=True, text=True,
     )
 
-    assert environment[f"{PREFIX}AUDIENCE"] == "trustrisk-staging"
-    assert environment[ALLOW_WRITES] == "true"
+
+@requires_ansible
+def test_playbook_renders_mcp_env_from_inventory_variables(tmp_path):
+    bundle = _bundle("mcp", tmp_path)
+
+    _render_mcp_env(bundle, "s3cr3t", **{ISSUER_URL: ISSUER, AUDIENCE: "trustrisk-staging"}).check_returncode()
+
+    assert _read_env(bundle / MCP_ENV) == {
+        **_read_env(bundle / "mcp.env.example"),
+        AUDIENCE: "trustrisk-staging",
+        ISSUER_URL: ISSUER,
+        CLIENT_SECRET: "s3cr3t",
+    }
+
+
+@requires_ansible
+@pytest.mark.parametrize(
+    ("client_secret", "variables"),
+    [(None, {ISSUER_URL: ISSUER}), ("s3cr3t", {})],
+    ids=["without the issued client secret", "without an issuer url"],
+)
+def test_playbook_fails_without_a_provider_setting(client_secret, variables, tmp_path):
+    bundle = _bundle("mcp", tmp_path)
+
+    assert _render_mcp_env(bundle, client_secret, **variables).returncode != 0
+    assert not (bundle / MCP_ENV).exists()

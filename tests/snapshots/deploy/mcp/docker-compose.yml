@@ -23,18 +23,10 @@ services:
 
   mcp:
     build: ./mcp
-    environment:
-      - TRUSTRISK_MCP_API_URL=${TRUSTRISK_MCP_API_URL:-http://app:8000/api/v1}
-      - TRUSTRISK_MCP_RESOURCE_URL=${TRUSTRISK_MCP_RESOURCE_URL:-https://mcp.trustiant.example/trustrisk/mcp}
-      - TRUSTRISK_MCP_CLIENT_ID=${TRUSTRISK_MCP_CLIENT_ID:-trustrisk-mcp}
-      - TRUSTRISK_MCP_AUDIENCE=${TRUSTRISK_MCP_AUDIENCE:-trustrisk}
-      - TRUSTRISK_MCP_SCOPE=${TRUSTRISK_MCP_SCOPE:-mcp:trustrisk}
-      - TRUSTRISK_MCP_PORT=${TRUSTRISK_MCP_PORT:-8002}
-      - TRUSTRISK_MCP_ISSUER_URL=${TRUSTRISK_MCP_ISSUER_URL}
-      - TRUSTRISK_MCP_CLIENT_SECRET=${TRUSTRISK_MCP_CLIENT_SECRET}
-      - TRUSTRISK_MCP_ALLOW_WRITES
+    env_file:
+      - mcp.env
     ports:
-      - "${TRUSTRISK_MCP_PORT:-8002}:${TRUSTRISK_MCP_PORT:-8002}"
+      - "${MCP_PORT:-8002}:8002"
     depends_on:
       - app
     restart: unless-stopped

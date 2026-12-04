@@ -52,6 +52,10 @@ class DockerDeployGenerator(DeployGenerator):
         roles_app_templates.mkdir(parents=True, exist_ok=True)
         self._render(env, "roles/app/templates/env.j2.jinja", ctx, roles_app_templates / "env.j2")
 
+        if ctx.mcp:
+            self._render(env, "mcp.env.example.jinja", ctx, output_dir / "mcp.env.example")
+            self._render(env, "roles/app/templates/mcp.env.j2.jinja", ctx, roles_app_templates / "mcp.env.j2")
+
         roles_docker_tasks = output_dir / "roles" / "docker" / "tasks"
         roles_docker_tasks.mkdir(parents=True, exist_ok=True)
         self._render(env, "roles/docker/tasks/main.yml.jinja", ctx, roles_docker_tasks / "main.yml")

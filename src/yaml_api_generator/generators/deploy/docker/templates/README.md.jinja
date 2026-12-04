@@ -37,6 +37,11 @@ Edit the `.env` file with your configuration:
 {% endfor %}
 {% endfor %}
 ```
+{% if ctx.mcp %}
+
+The `mcp` service reads `mcp.env` instead, never `.env`. Copy `mcp.env.example`
+to `mcp.env`, then set `{{ ctx.mcp.issuer_url }}` and `{{ ctx.mcp.client_secret }}`.
+{% endif %}
 
 ### {% if ctx.has_frontend %}3{% else %}2{% endif %}. Start Services
 
@@ -81,10 +86,12 @@ docker compose logs -f
 
 {% if ctx.mcp %}
 - **mcp**: MCP server reading the API with each caller's exchanged token
-  - Port: {{ ctx.mcp.server.port }}
+  - Port: {{ ctx.mcp.server.port }}, published on `${MCP_PORT:-{{ ctx.mcp.server.port }}}`
   - Built from: `mcp/`, locked once with `uv lock --project mcp`
   - API: `{{ ctx.mcp.api_url }}`
-  - Client secret: the playbook reads `.secrets/{{ ctx.mcp.client_secret }}`; put the identity provider's secret there first, or a random one is generated
+  - Settings: `mcp.env`; the playbook renders it from inventory variables of the same names, falling back to the defaults in `mcp.env.example`
+  - Issuer URL: the playbook fails unless the inventory sets `{{ ctx.mcp.issuer_url }}`
+  - Client secret: the playbook fails unless `.secrets/{{ ctx.mcp.client_secret }}` holds the identity provider's secret
   {% if ctx.mcp.server.writes %}
   - Bulk writes: off until `{{ ctx.mcp.server.env_prefix }}ALLOW_WRITES=true`
   {% endif %}
@@ -131,7 +138,7 @@ is the opt-in upgrade path.
    (Ansible auto-loads this file for every host):
 
    ```yaml
-{% for name in ctx.env_vars %}
+{% for name in ctx.secret_env_names %}
    {{ name }}: "your_secret_value"
 {% endfor %}
    ```

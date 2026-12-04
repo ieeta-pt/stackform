@@ -12,7 +12,9 @@ without `mcp` gets the same bundle as before.
 ```sh
 stackform build api.yaml all -o ./target
 uv lock --project target/mcp
-cd target && docker compose up -d
+cd target
+cp mcp.env.example mcp.env   # then set the issuer URL and the client secret
+docker compose up -d
 ```
 
 `all` writes `backend/`, `mcp/` and the bundle into the same directory, which
@@ -22,62 +24,70 @@ so lock `mcp/` once and keep the lockfile, as described in the
 
 ## The `mcp` service
 
-For an `mcp` block named `register` on `port: 8001`, behind an API on
-`deploy.port: 8000` with prefix `/api/v1`:
+For an `mcp` block named `register` on `port: 8001`:
 
 ```yaml
 mcp:
   build: ./mcp
-  environment:
-    - REGISTER_MCP_API_URL=${REGISTER_MCP_API_URL:-http://app:8000/api/v1}
-    - REGISTER_MCP_RESOURCE_URL=${REGISTER_MCP_RESOURCE_URL:-https://register.example.com/mcp}
-    - REGISTER_MCP_CLIENT_ID=${REGISTER_MCP_CLIENT_ID:-register-mcp}
-    - REGISTER_MCP_AUDIENCE=${REGISTER_MCP_AUDIENCE:-register}
-    - REGISTER_MCP_SCOPE=${REGISTER_MCP_SCOPE:-mcp:register}
-    - REGISTER_MCP_PORT=${REGISTER_MCP_PORT:-8001}
-    - REGISTER_MCP_ISSUER_URL=${REGISTER_MCP_ISSUER_URL}
-    - REGISTER_MCP_CLIENT_SECRET=${REGISTER_MCP_CLIENT_SECRET}
-    - REGISTER_MCP_ALLOW_WRITES
+  env_file:
+    - mcp.env
   ports:
-    - "${REGISTER_MCP_PORT:-8001}:${REGISTER_MCP_PORT:-8001}"
+    - "${MCP_PORT:-8001}:8001"
   depends_on:
     - app
   restart: unless-stopped
 ```
 
+The service reads its settings from `mcp.env` alone, and `app` keeps reading
+`.env`: neither service receives the other's secrets. `MCP_PORT` moves the
+published port, as `APP_PORT` does for `app`.
+
+## `mcp.env`
+
+Behind an API on `deploy.port: 8000` with prefix `/api/v1`, the bundle's
+`mcp.env.example` reads:
+
+```sh
+REGISTER_MCP_API_URL=http://app:8000/api/v1
+REGISTER_MCP_RESOURCE_URL=https://register.example.com/mcp
+REGISTER_MCP_CLIENT_ID=register-mcp
+REGISTER_MCP_AUDIENCE=register
+REGISTER_MCP_SCOPE=mcp:register
+REGISTER_MCP_ALLOW_WRITES=false
+REGISTER_MCP_ISSUER_URL=
+REGISTER_MCP_CLIENT_SECRET=
+```
+
 | Variable | Value in the bundle |
 | --- | --- |
 | `API_URL` | The `app` service, `http://app:<deploy.port><api prefix>` |
-| `RESOURCE_URL`, `CLIENT_ID`, `AUDIENCE`, `SCOPE`, `PORT` | Defaults from the `mcp` block |
-| `ISSUER_URL` | No default: set it in `.env` |
-| `CLIENT_SECRET` | A deploy secret: never written to the bundle |
-| `ALLOW_WRITES` | Unset unless the environment sets it, so bulk tools stay off |
+| `RESOURCE_URL`, `CLIENT_ID`, `AUDIENCE`, `SCOPE` | Defaults from the `mcp` block |
+| `ALLOW_WRITES` | `false`, so bulk tools stay off |
+| `ISSUER_URL` | None: the deployment sets it |
+| `CLIENT_SECRET` | None: the identity provider issues it |
 
-Every variable carries the `<NAME>_MCP_` prefix of the generated settings. The
-service receives only these variables: unlike `app`, it does not read `.env`
-as an `env_file`, so the backend's secrets never reach it.
+Every variable carries the `<NAME>_MCP_` prefix of the generated settings, and
+any other `McpSettings` field, such as `<NAME>_MCP_LOG_LEVEL`, can be added.
+The container port stays the `mcp` block's `port`.
 
-## Secrets
+## Ansible
 
-`<NAME>_MCP_ISSUER_URL` and `<NAME>_MCP_CLIENT_SECRET` join `.env.example`
-with empty values. The client secret is a deploy secret like the backend's:
-compose passes it through as `${...}` with no default, and the Ansible role
-writes it to the remote `.env` from `.secrets/<NAME>_MCP_CLIENT_SECRET`. The
-identity provider issues that secret, so put it in that file before the
-playbook runs; when the file is missing, Ansible generates a random value the
-token exchange will reject.
+The playbook renders the remote `mcp.env` from `roles/app/templates/mcp.env.j2`,
+where each setting is an Ansible variable of the same name. The table's
+defaults apply when a variable is unset, so per-environment values go in the
+inventory or `group_vars`. A staging inventory that requests tokens for another
+audience and allows bulk writes sets:
 
-## Per-environment overrides
-
-Each default is `${VAR:-default}`, so the deployment environment decides:
-a variable set in the shell or in the bundle's `.env` replaces the spec's
-value, and an empty or missing one keeps it. A staging host that requests
-tokens for another audience and allows bulk writes sets:
-
-```sh
-REGISTER_MCP_AUDIENCE=register-staging
-REGISTER_MCP_ALLOW_WRITES=true
+```yaml
+REGISTER_MCP_ISSUER_URL: https://idp.example.com/realms/staging
+REGISTER_MCP_AUDIENCE: register-staging
+REGISTER_MCP_ALLOW_WRITES: true
 ```
+
+The playbook fails when `REGISTER_MCP_ISSUER_URL` is unset. It reads the client
+secret from `.secrets/REGISTER_MCP_CLIENT_SECRET` and fails when that file is
+missing: unlike the backend's secrets, which the playbook generates, this one
+comes from the identity provider.
 
 `ALLOW_WRITES` only has an effect when the spec sets `writes: true`; otherwise
 the server has no bulk tools to register.

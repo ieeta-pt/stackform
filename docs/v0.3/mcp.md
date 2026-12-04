@@ -72,9 +72,11 @@ choose its routes.
 
 Each controller not set to `mcp: false` is read in declaration order:
 
-1. **List route.** A `GET` route running `list` with no record parameter. When
-   there are several, the one on the controller's `base_path` wins. If none or
-   more than one does, the spec fails with `MCP_AMBIGUOUS_ROUTE`.
+1. **List route.** A `GET` route running `list` with no record parameter, or a
+   repository operation whose query is a `find` or an `aggregate`, which answer
+   with every row they match. When there are several, the one on the
+   controller's `base_path` wins. If none or more than one does, the spec fails
+   with `MCP_AMBIGUOUS_ROUTE`.
 2. **Get route.** A `GET` route running `get` whose last path placeholder is its
    record parameter, chosen among several the same way. It must serve the list
    route's entity, or the spec fails with `MCP_ROUTE_MISMATCH`.

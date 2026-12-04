@@ -17,15 +17,20 @@ from yaml_api_generator.ir import (
     IRCollection,
     IRMcp,
     IRMcpTool,
+    IROperation,
+    IRRepository,
     IRRoute,
     IRVendoredImport,
 )
 from yaml_api_generator.parsers.errors import ConfigError
 from yaml_api_generator.utils.strings import to_snake_case
 
-_READ_SHAPES: dict[str, Callable[[IRRoute], bool]] = {
-    "list": lambda route: route.record_param is None,
-    "get": lambda route: route.record_param is not None and route.path_params[-1] == route.record_param,
+# A list is a CRUD list or a query answering with every matching row, whatever record parameter its path implies.
+_READ_SHAPES: dict[str, Callable[[IRRoute, IROperation | None], bool]] = {
+    "list": lambda route, query: (route.operation == "list" and route.record_param is None) or bool(query and query.lists),
+    "get": lambda route, _: (
+        route.operation == "get" and route.record_param is not None and route.path_params[-1] == route.record_param
+    ),
 }
 
 
@@ -37,6 +42,7 @@ class McpTransformer:
         routes: list[IRRoute],
         bulk_routes: tuple[IRBulkRoute, ...],
         collections: dict[str, IRCollection],
+        repositories: dict[str, IRRepository],
         extend: IRVendoredImport | None,
         prefix: str,
     ) -> tuple[IRMcp | None, list[ConfigError]]:
@@ -44,7 +50,11 @@ class McpTransformer:
             return None, []
         declared = {
             name: _Controller(
-                name, ctrl, prefix + ctrl.get("base_path", ""), tuple(route for route in routes if route.controller == name)
+                name,
+                ctrl,
+                prefix + ctrl.get("base_path", ""),
+                tuple(route for route in routes if route.controller == name),
+                repositories,
             )
             for name, ctrl in controllers.items()
             if isinstance(ctrl, dict)
@@ -65,6 +75,7 @@ class _Controller:
     cfg: dict[str, Any]
     base: str
     routes: tuple[IRRoute, ...]
+    repositories: dict[str, IRRepository]
 
     @property
     def hint(self) -> dict[str, Any] | bool | None:
@@ -87,13 +98,17 @@ class _Controller:
         return _single(self._reads("get"))
 
     def _reads(self, operation: str) -> tuple[IRRoute, ...]:
-        """GET routes running ``operation``, narrowed to those on the base path when any are."""
+        """GET routes serving ``operation``, narrowed to those on the base path when any are."""
         found = tuple(
             route
             for route in self.routes
-            if route.method.upper() == "GET" and route.operation == operation and _READ_SHAPES[operation](route)
+            if route.method.upper() == "GET" and _READ_SHAPES[operation](route, self._query(route))
         )
         return tuple(route for route in found if route.collection_path == self.base) or found
+
+    def _query(self, route: IRRoute) -> IROperation | None:
+        repository = self.repositories.get(route.collection or "")
+        return repository.operations.get(route.operation) if repository else None
 
     @property
     def reads(self) -> bool:

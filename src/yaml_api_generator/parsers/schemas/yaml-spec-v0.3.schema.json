@@ -1387,6 +1387,10 @@
         "reason": {
           "type": "string"
         },
+        "role": {
+          "type": "string",
+          "description": "Role the principal bound in given: must hold, through its role hierarchy, for the rule to match"
+        },
         "bind": {
           "$ref": "#/$defs/SymbolBinding"
         }

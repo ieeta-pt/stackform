@@ -5,9 +5,15 @@ from yaml_api_generator.ir import IRPageSize, IRPagination, IRSortKey
 
 
 def test_tuples_render_their_items_as_runtime_constructors():
-    assert py_constructor((IRSortKey("name"),)) == "(SortKey(field='name', dir='asc'),)"
+    assert py_constructor((IRSortKey("name", "desc"),)) == "(SortKey(field='name', dir='desc'),)"
     assert py_constructor(("a", "b")) == "('a', 'b')"
     assert py_constructor(()) == "()"
+
+
+def test_fields_left_at_their_default_are_omitted():
+    assert py_constructor(IRPagination("offset", IRPageSize(10, 50))) == (
+        "Pagination(strategy='offset', size=PageSize(default=10, max=50))"
+    )
 
 
 def test_frozensets_render_sorted_so_the_source_is_stable():

@@ -545,9 +545,13 @@ class IRMcp:
     port: int = 8000
     # Compile-time ceiling for bulk tools; the runtime must also allow writes.
     writes: bool = False
-    # Imports alias of a vendored package exporting extra resources and tools.
-    extend: str | None = None
+    # Vendored package exporting extra resources and tools; it ships with the MCP server only.
+    extend: IRVendoredImport | None = None
     tools: tuple[IRMcpTool, ...] = ()
+
+    @property
+    def vendored_imports(self) -> tuple[IRVendoredImport, ...]:
+        return (self.extend,) if self.extend else ()
 
 
 @dataclass(frozen=True)

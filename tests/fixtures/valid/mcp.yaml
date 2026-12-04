@@ -61,7 +61,12 @@ controllers:
     base_path: /me/risks
     mcp: false
     routes:
-      list: { service: risks, method: GET, path: "", access: public }
+      list:
+        service: risks
+        method: GET
+        path: ""
+        access: public
+        pagination: { strategy: offset, size: { default: 20, max: 100 }, sort: [{ field: title }] }
   riskAssessments:
     base_path: /risks
     mcp:

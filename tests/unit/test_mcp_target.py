@@ -112,6 +112,8 @@ def test_build_all_writes_the_server_next_to_the_backend(tmp_path):
     assert "MCP server generated" in result.output
     assert (tmp_path / "backend").is_dir()
     assert (tmp_path / "mcp" / "src" / "trustrisk_mcp" / "trustrisk_ext" / "__init__.py").is_file()
+    assert not (tmp_path / "backend" / "trustrisk_ext").exists()
+    assert "cachetools" not in (tmp_path / "backend" / "requirements.txt").read_text()
 
 
 def test_build_mcp_without_an_mcp_block_fails(tmp_path):

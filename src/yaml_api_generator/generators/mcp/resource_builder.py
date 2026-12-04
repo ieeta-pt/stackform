@@ -1,7 +1,8 @@
 """restmcp resources derived from MCP tools.
 
-The dataclasses mirror the restmcp ones field for field, minus the fields no
-spec sets, so ``py_constructor`` renders each into its restmcp constructor.
+The dataclasses mirror the restmcp ones field for field and default for default,
+minus the fields no spec sets, so ``py_constructor`` renders each into its restmcp
+constructor with only the fields the spec sets.
 """
 
 from dataclasses import dataclass
@@ -20,20 +21,20 @@ class Paging:
 class BulkOp:
     op: str
     path: str
-    fields: tuple[str, ...]
-    max: int
+    fields: tuple[str, ...] = ()
+    max: int = 200
 
 
 @dataclass(frozen=True)
 class Resource:
     name: str
     description: str
-    path: str | None
-    item_path: str | None
-    fallback_paths: tuple[str, ...]
-    paging: Paging | None
-    omit: frozenset[str]
-    writes: tuple[BulkOp, ...]
+    path: str | None = None
+    item_path: str | None = None
+    fallback_paths: tuple[str, ...] = ()
+    paging: Paging | None = None
+    omit: frozenset[str] = frozenset()
+    writes: tuple[BulkOp, ...] = ()
 
 
 @dataclass(frozen=True)

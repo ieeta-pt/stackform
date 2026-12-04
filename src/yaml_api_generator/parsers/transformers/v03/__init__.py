@@ -12,6 +12,8 @@ vendored package name and the source directory is copied whole (see
 from pathlib import Path
 from typing import Any
 
+from yaml_api_generator.ir.api import IRVendoredImport
+
 from ..v02 import V02Transformer
 from ..v02.access_transformer import AccessTransformer
 from ..v02.record_location import last_param
@@ -33,7 +35,7 @@ class V03Transformer(V02Transformer):
 
     def _process_imports(
         self, resolved: dict[str, Any]
-    ) -> tuple[dict[str, str], tuple[Any, ...], tuple[str, ...]]:
+    ) -> tuple[dict[str, str], tuple[Any, ...], tuple[str, ...], IRVendoredImport | None]:
         return process_vendored_imports(resolved, self._spec_dir)
 
     def _operation_handler_resolver(self, import_map: dict[str, str]):

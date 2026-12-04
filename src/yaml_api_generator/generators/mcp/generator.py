@@ -27,22 +27,20 @@ def generate_mcp(document: IRDocument, output_dir: Path) -> None:
         )])
     package = f"{mcp.name}_mcp"
     package_dir = output_dir / "src" / package
-    extend = tuple(vi for vi in document.vendored_imports if vi.alias == mcp.extend)
     builder = McpResourceBuilder(document.api.prefix, mcp.writes)
     env = template_environment(_TEMPLATES)
     env.filters["toml_string"] = json.dumps
     env.globals.update(
         mcp=mcp,
         package=package,
-        extend=next(iter(extend), None),
         resources=tuple(map(builder.build, mcp.tools)),
-        requirements=(RESTMCP_REQUIREMENT, *(requirement for vi in extend for requirement in vi.requires)),
+        requirements=(RESTMCP_REQUIREMENT, *(requirement for vi in mcp.vendored_imports for requirement in vi.requires)),
     )
 
     package_dir.mkdir(parents=True, exist_ok=True)
-    clear_vendored(extend, package_dir)
+    clear_vendored(mcp.vendored_imports, package_dir)
     for name in _PROJECT_FILES:
         (output_dir / name).write_text(env.get_template(f"{name}.jinja").render())
     for name in _PACKAGE_MODULES:
         (package_dir / name).write_text(env.get_template(f"package/{name}.jinja").render())
-    vendor_packages(extend, package_dir)
+    vendor_packages(mcp.vendored_imports, package_dir)

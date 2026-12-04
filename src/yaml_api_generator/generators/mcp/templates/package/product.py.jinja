@@ -1,7 +1,7 @@
 from restmcp import {{ ((resources | constructor_names | list) + ["Product"]) | sort | join(", ") }}
 
-{% if extend %}
-from {{ package }} import {{ extend.package }}
+{% if mcp.extend %}
+from {{ package }} import {{ mcp.extend.package }}
 
 {% endif %}
 PRODUCT = Product(
@@ -11,11 +11,11 @@ PRODUCT = Product(
 {% for resource in resources %}
         {{ resource | py_constructor }},
 {% endfor %}
-{% if extend %}
-        *{{ extend.package }}.RESOURCES,
+{% if mcp.extend %}
+        *{{ mcp.extend.package }}.RESOURCES,
 {% endif %}
     ),
-{% if extend %}
-    tools=getattr({{ extend.package }}, "TOOLS", ()),
+{% if mcp.extend %}
+    tools=getattr({{ mcp.extend.package }}, "TOOLS", ()),
 {% endif %}
 )

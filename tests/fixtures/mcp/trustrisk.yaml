@@ -90,7 +90,12 @@ controllers:
     base_path: /orgs
     mcp: false
     routes:
-      list: { service: risks, method: GET, path: "/{orgId}/my-risks", access: public }
+      list:
+        service: risks
+        method: GET
+        path: "/{orgId}/my-risks"
+        access: public
+        pagination: { strategy: keyset, envelope: true, size: { default: 50, max: 200 }, sort: [{ field: name }, { field: id }] }
   assets:
     base_path: /orgs
     routes:

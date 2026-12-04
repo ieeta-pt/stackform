@@ -14,6 +14,10 @@ vendored tree whose target leaves that tree is rejected as well: links that stay
 inside are preserved as links when the tree is copied, so nothing outside the
 tree is ever materialised into the target.
 
+The import ``mcp.extend`` names ships with the MCP server only: the backend
+neither vendors it, resolves handlers against it, nor installs its ``requires``,
+which are merged on their own.
+
 Declaring ``imports`` opts the whole spec into vendoring: every handler must
 then name a vendored package. A v0.3 spec without an ``imports`` block keeps the
 v0.2 handler semantics unchanged, where a dotted handler is emitted verbatim and
@@ -43,13 +47,13 @@ from yaml_api_generator.parsers.yaml_parser import ConfigError, ConfigErrors
 
 def process_vendored_imports(
     resolved: dict[str, Any], spec_dir: Path
-) -> tuple[dict[str, str], tuple[IRVendoredImport, ...], tuple[str, ...]]:
+) -> tuple[dict[str, str], tuple[IRVendoredImport, ...], tuple[str, ...], IRVendoredImport | None]:
+    """The backend's import map, vendored packages and requirements, and the MCP server's ``extend`` package."""
     entries = resolved.get("imports") or {}
     if not entries:
-        return {}, (), ()
+        return {}, (), (), None
 
     errors: list[ConfigError] = []
-    import_map: dict[str, str] = {}
     vendored: list[IRVendoredImport] = []
     package_owner: dict[str, str] = {}
 
@@ -70,7 +74,6 @@ def process_vendored_imports(
             continue
 
         package_owner[package] = alias
-        import_map[alias] = package
         vendored.append(IRVendoredImport(
             alias=alias,
             package=package,
@@ -78,20 +81,25 @@ def process_vendored_imports(
             requires=tuple(entry.get("requires") or ()),
         ))
 
+    extend_alias = (resolved.get("mcp") or {}).get("extend")
+    backend = tuple(vi for vi in vendored if vi.alias != extend_alias)
+    extension = tuple(vi for vi in vendored if vi.alias == extend_alias)
+
     requirements: tuple[str, ...] = ()
     if not errors:
-        sources = {vi.alias: vi.source for vi in vendored}
+        sources = {vi.alias: vi.source for vi in backend}
         errors = [
             error for handler, path in _handler_sites(resolved)
             if (error := _handler_error(handler, path, sources)) is not None
         ]
     if not errors:
-        requirements, errors = _merge_requirements(vendored)
+        requirements, errors = _merge_requirements(backend)
+        errors += _merge_requirements(extension)[1]
 
     if errors:
         raise ConfigErrors(errors)
 
-    return import_map, tuple(vendored), requirements
+    return {vi.alias: vi.package for vi in backend}, backend, requirements, next(iter(extension), None)
 
 
 def _resolve_source(
@@ -209,7 +217,7 @@ def _handler_sites(resolved: dict[str, Any]):
 
 
 def _merge_requirements(
-    vendored: list[IRVendoredImport],
+    vendored: tuple[IRVendoredImport, ...],
 ) -> tuple[tuple[str, ...], list[ConfigError]]:
     groups: dict[tuple[str, str], list[Requirement]] = {}
     errors: list[ConfigError] = []

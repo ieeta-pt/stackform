@@ -7,7 +7,7 @@ from operator import attrgetter
 from typing import Any
 
 from yaml_api_generator.ir import IRDocument
-from yaml_api_generator.ir.api import IRRoute, IRSession
+from yaml_api_generator.ir.api import IRRoute, IRSession, IRVendoredImport
 from yaml_api_generator.parsers.transformers.path_validation import api_prefix
 from yaml_api_generator.parsers.yaml_parser import ConfigErrors
 
@@ -59,7 +59,7 @@ class V02Transformer:
         """
         api_data: dict[str, Any] = resolved.get("api", {})
         defaults = api_data.get("operations", {}).get("defaults", {})
-        import_map, vendored_imports, vendored_requirements = self._process_imports(resolved)
+        import_map, vendored_imports, vendored_requirements, mcp_extend = self._process_imports(resolved)
         entities_data: dict[str, Any] = resolved.get("entities", {})
         repos_data: dict[str, Any] = resolved.get("repositories", {})
         services_data: dict[str, Any] = resolved.get("services", {})
@@ -152,7 +152,7 @@ class V02Transformer:
         bulk_routes, bulk_route_errors = self._bulk.derive(controllers_data, routes, collections, prefix)
         mcp, mcp_errors = self._mcp.derive(
             resolved.get("mcp"), controllers_data, routes, bulk_routes, collections,
-            resolved.get("imports") or {}, prefix,
+            mcp_extend, prefix,
         )
         if file_route_errors or bulk_route_errors or mcp_errors:
             raise ConfigErrors(file_route_errors + bulk_route_errors + mcp_errors)
@@ -202,8 +202,8 @@ class V02Transformer:
 
     def _process_imports(
         self, resolved: dict[str, Any]
-    ) -> tuple[dict[str, str], tuple[Any, ...], tuple[str, ...]]:
-        return self._route._resolve_imports(resolved.get("imports", {})), (), ()
+    ) -> tuple[dict[str, str], tuple[Any, ...], tuple[str, ...], IRVendoredImport | None]:
+        return self._route._resolve_imports(resolved.get("imports", {})), (), (), None
 
     def _operation_handler_resolver(self, import_map: dict[str, str]):
         return lambda handler: handler

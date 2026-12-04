@@ -1,0 +1,110 @@
+---
+title: MCP server
+description: How the root mcp block and per-controller mcp hints describe an MCP server whose tools read and bulk-write through the REST API, the rules deriving each tool, and the validation errors.
+---
+
+A root `mcp` block describes an MCP server for the API. Every tool call goes
+through the REST API with the caller's exchanged token, so the API's access
+rules stay the only place access is decided. That is why a readable controller
+becomes a tool unless it opts out.
+
+```yaml
+mcp:
+  name: register
+  instructions: |
+    Risk register. Read tools are safe.
+  resource: https://register.example.com/mcp
+  scope: mcp:register
+  client: register-mcp
+  audience: register
+  port: 8001
+  writes: false
+  extend: extras
+```
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `name` | `^[a-z][a-z0-9_]*$`, required | Server name. The generated package is `<name>_mcp` |
+| `instructions` | string | Server instructions shown to the model |
+| `resource` | `http(s)` URL, required | RFC 9728 protected resource URL |
+| `scope` | string, required | Scope advertised in the protected resource metadata and required on incoming tokens |
+| `client` | string, required | Confidential client that exchanges the caller's token for an API token |
+| `audience` | string, required | Audience requested for the API token |
+| `port` | integer 1-65535 | Listen port. The default is 8000 |
+| `writes` | boolean | Ceiling for bulk tools. The default is `false` |
+| `extend` | `imports` alias | [Vendored package](vendored-imports.md) exporting extra `RESOURCES` and `TOOLS` |
+
+Every URL and id is a default. `<NAME>_MCP_*` environment variables override
+them at runtime, for example to point a staging server at another audience.
+
+## Controller hints
+
+A controller's `mcp` key is `false` or an object. All object keys are optional.
+
+```yaml
+controllers:
+  auditLogs:
+    mcp: false
+  risks:
+    mcp:
+      description: Risks in the caller's register.
+      fallback: [myRisks]
+  myRisks:
+    mcp: false
+  riskAssessments:
+    mcp:
+      name: assessments
+      omit: [notes]
+```
+
+| Key | Meaning |
+| --- | --- |
+| `false` | The controller is not exposed |
+| `description` | Tool description. The default is `"<Stem in words> visible to the caller."` |
+| `omit` | Entity fields stripped from every returned record |
+| `fallback` | Controllers whose list route is tried in order after the list route answers 403 |
+| `name` | Tool name stem. The default is the controller name in snake_case |
+
+Routes have no `mcp` key: a tool maps to one controller, and the rules below
+choose its routes.
+
+## Deriving tools
+
+Each controller not set to `mcp: false` is read in declaration order:
+
+1. **List route.** A `GET` route running `list` with no record parameter. When
+   there are several, the one on the controller's `base_path` wins. If none or
+   more than one does, the spec fails with `MCP_AMBIGUOUS_ROUTE`.
+2. **Get route.** A `GET` route running `get` whose last path placeholder is its
+   record parameter, chosen among several the same way.
+3. A controller with neither route has no tool. That is an error,
+   `MCP_NO_READ_ROUTE`, only when the controller has a hint object.
+4. **Names.** The tools are `list_<stem>`, `get_<stem>` and `bulk_<op>_<stem>`.
+   Stems must be unique.
+5. **Arguments.** Path placeholders keep the spec's names (`riskId`, `id`).
+   Paging and sort arguments follow the route's [pagination](pagination.md); a
+   route without pagination takes none.
+6. **Bulk.** Every [bulk route](bulk.md) of the controller becomes a
+   `bulk_<op>_<stem>` tool, registered only when `writes` is true and the
+   runtime allows writes. Single-record create, update and delete routes are
+   never exposed.
+7. **Order.** Tools follow controller declaration order, then the `extend`
+   package's resources.
+
+A fallback controller is usually `mcp: false` itself: its list route serves the
+tool after a 403 instead of being a tool of its own.
+
+## Validation errors
+
+| Code | Cause |
+| --- | --- |
+| `MCP_AMBIGUOUS_ROUTE` | Several list or get routes, and not exactly one on the base path |
+| `MCP_NO_READ_ROUTE` | A hint on a controller with neither a list nor a get route |
+| `MCP_OMIT_UNKNOWN_FIELD` | An `omit` entry is not a field of the controller's entity |
+| `MCP_FALLBACK_UNKNOWN` | A `fallback` entry names no controller with a list route |
+| `MCP_FALLBACK_MISMATCH` | The fallback lists another entity, takes other path placeholders, or the controller has no list route |
+| `MCP_FALLBACK_CYCLE` | Following fallbacks leads back to the controller |
+| `MCP_TOOL_COLLISION` | Two controllers share a tool stem |
+| `MCP_EXTEND_UNKNOWN_IMPORT` | `extend` is not an `imports` alias |
+
+These errors are reported together with the bulk and file-route errors.

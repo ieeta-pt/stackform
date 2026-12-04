@@ -254,6 +254,7 @@ class RouteTransformer:
                         access_rules=access_rules,
                         handler=handler,
                         pagination=pagination,
+                        controller=ctrl_name,
                     )
                 )
 

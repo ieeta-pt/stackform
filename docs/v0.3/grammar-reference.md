@@ -217,6 +217,11 @@ or `controllers.<name>.routes.<name>`, and `<pagination>` for
 | `controllers.<name>.routes.<name>.service` | string, without controller `service` only | [controllers](../v0.2/Reference/controllers/overview.md) |
 | `controllers.<name>.routes.<name>.method` | `GET` \| `POST` \| `PUT` \| `PATCH` \| `DELETE`, without controller `service` only | [controllers](../v0.2/Reference/controllers/overview.md) |
 | `controllers.<name>.routes.<name>.path` | string, without controller `service` only | [controllers](../v0.2/Reference/controllers/overview.md) |
+| `controllers.<name>.mcp` | `false` or object | [MCP server](mcp.md#controller-hints) |
+| `controllers.<name>.mcp.description` | string | [MCP server](mcp.md#controller-hints) |
+| `controllers.<name>.mcp.omit` | list of strings | [MCP server](mcp.md#controller-hints) |
+| `controllers.<name>.mcp.fallback` | list of strings | [MCP server](mcp.md#controller-hints) |
+| `controllers.<name>.mcp.name` | `^[a-z][a-z0-9_]*$` | [MCP server](mcp.md#controller-hints) |
 | `<access>.access` | [access value](#access-values) | [Access values](#access-values) |
 | `<access>.access[].given` | map of [bindings](#given-bindings) | [`given:` bindings](#given-bindings) |
 | `<access>.access[].when` | string or list of strings | [When expressions](../v0.2/Reference/when-expressions/overview.md) |
@@ -331,6 +336,21 @@ or `controllers.<name>.routes.<name>`, and `<pagination>` for
 | `deploy.systemd` | object | [deploy](../v0.2/Reference/configuration/deploy.md) |
 | `deploy.systemd.user` | string | [deploy](../v0.2/Reference/configuration/deploy.md) |
 | `deploy.systemd.restart` | string | [deploy](../v0.2/Reference/configuration/deploy.md) |
+
+### MCP
+
+| Key | Type | Reference |
+| --- | --- | --- |
+| `mcp` | object | [MCP server](mcp.md) |
+| `mcp.name` | `^[a-z][a-z0-9_]*$` | [MCP server](mcp.md) |
+| `mcp.instructions` | string | [MCP server](mcp.md) |
+| `mcp.resource` | `http(s)` URL | [MCP server](mcp.md) |
+| `mcp.scope` | string | [MCP server](mcp.md) |
+| `mcp.client` | string | [MCP server](mcp.md) |
+| `mcp.audience` | string | [MCP server](mcp.md) |
+| `mcp.port` | integer | [MCP server](mcp.md) |
+| `mcp.writes` | boolean | [MCP server](mcp.md) |
+| `mcp.extend` | string | [MCP server](mcp.md) |
 
 ## Access values
 

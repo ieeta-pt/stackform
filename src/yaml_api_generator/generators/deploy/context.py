@@ -1,5 +1,7 @@
 from dataclasses import dataclass, field
 
+from ...ir import IRMcp
+
 
 @dataclass(frozen=True)
 class DeployDatastore:
@@ -18,6 +20,39 @@ class DeployDatastore:
 class DeployVolume:
     name: str
     path: str
+
+
+@dataclass(frozen=True)
+class DeployMcp:
+    """The spec's MCP server as a compose service reading its own env file, apart from the backend's."""
+
+    server: IRMcp
+    api_url: str
+
+    def _env(self, setting: str) -> str:
+        return f"{self.server.env_prefix}{setting}"
+
+    @property
+    def settings(self) -> dict[str, str]:
+        """Settings a deployment may override, with the values the bundle defaults them to."""
+        defaults = {
+            "API_URL": self.api_url,
+            "RESOURCE_URL": self.server.resource,
+            "CLIENT_ID": self.server.client,
+            "AUDIENCE": self.server.audience,
+            "SCOPE": self.server.scope,
+            "ALLOW_WRITES": "false",
+        }
+        return {self._env(setting): value for setting, value in defaults.items()}
+
+    @property
+    def issuer_url(self) -> str:
+        return self._env("ISSUER_URL")
+
+    @property
+    def client_secret(self) -> str:
+        """Issued by the identity provider, so the bundle never generates it."""
+        return self._env("CLIENT_SECRET")
 
 
 @dataclass(frozen=True)
@@ -51,6 +86,7 @@ class DockerDeployContext(DeployContext):
     app_environment: tuple[str, ...] = field(default_factory=tuple)
     secret_env_names: tuple[str, ...] = field(default_factory=tuple)
     app_volumes: tuple[DeployVolume, ...] = field(default_factory=tuple)
+    mcp: DeployMcp | None = None
 
 
 @dataclass(frozen=True)

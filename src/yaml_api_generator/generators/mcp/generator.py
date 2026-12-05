@@ -25,14 +25,13 @@ def generate_mcp(document: IRDocument, output_dir: Path) -> None:
             path="mcp",
             hint="Declare a root mcp block, or build another target",
         )])
-    package = f"{mcp.name}_mcp"
-    package_dir = output_dir / "src" / package
+    package_dir = output_dir / "src" / mcp.package
     builder = McpResourceBuilder(document.api.prefix, mcp.writes)
     env = template_environment(_TEMPLATES)
     env.filters["toml_string"] = json.dumps
     env.globals.update(
         mcp=mcp,
-        package=package,
+        package=mcp.package,
         resources=tuple(map(builder.build, mcp.tools)),
         requirements=(RESTMCP_REQUIREMENT, *(requirement for vi in mcp.vendored_imports for requirement in vi.requires)),
     )

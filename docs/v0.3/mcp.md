@@ -132,6 +132,9 @@ The image installs exactly what `uv.lock` pins, so lock the project once with
 Rebuilding never touches it; after a change to the dependencies the image
 build fails until the lockfile is refreshed.
 
+With a Docker [`deploy:`](deploy.md) section, the bundle runs the server as
+an `mcp` compose service next to the backend.
+
 `stackform run` does not serve the MCP server: it is a separate OAuth resource
 server that needs an authorization server and a token-exchange client. The dev
 loop runs both:

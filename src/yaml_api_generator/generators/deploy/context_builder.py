@@ -5,7 +5,7 @@ from sqlalchemy.engine import make_url
 from ...ir import IRDocument, IRMongo, IRPostgres
 from ..backend.builders import build_context
 from ..backend.builders.settings_builder import build_settings_fields
-from .context import DeployContext, DeployDatastore, DockerDeployContext, SystemdDeployContext
+from .context import DeployContext, DeployDatastore, DeployMcp, DockerDeployContext, SystemdDeployContext
 from .file_deployments import build_file_deployments
 
 
@@ -63,6 +63,7 @@ def build_deploy_context(
             app_environment=app_environment,
             secret_env_names=secret_env_names,
             app_volumes=tuple(fd.volume for fd in file_deployments if fd.volume),
+            mcp=DeployMcp(ir.mcp, f"http://app:{deploy.port}{ir.api.prefix}") if ir.mcp else None,
         )
 
     if deploy.runtime == "systemd":

@@ -27,6 +27,17 @@ def test_extension_bundle_runs_processes_frontend_and_services(bundle):
     assert sorted(path.name for path in (bundle.root / "group_vars").iterdir()) == ["production.yml", "staging.yml"]
 
 
+def test_extension_services_keep_their_compose_definition(bundle):
+    assert bundle.services["mailpit"] == {
+        "image": "axllent/mailpit:latest",
+        "entrypoint": ["/mailpit"],
+        "restart": "unless-stopped",
+        "mem_limit": "64m",
+        "memswap_limit": "64m",
+        "profiles": ["local"],
+    }
+
+
 def test_extension_compose_resolves(bundle):
     services = compose_config(bundle)["services"]
     assert services["api"]["build"]["additional_contexts"] == {"extensions": str(bundle.root / "packages/extensions")}

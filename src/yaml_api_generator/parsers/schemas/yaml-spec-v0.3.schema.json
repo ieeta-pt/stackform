@@ -703,6 +703,13 @@
       "uniqueItems": true,
       "items": { "$ref": "#/$defs/EnvName" }
     },
+    "ServiceCommand": {
+      "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }]
+    },
+    "MemorySize": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*[kmg]$"
+    },
     "DeployProcess": {
       "type": "object",
       "additionalProperties": false,
@@ -815,7 +822,11 @@
                 { "type": "array", "items": { "type": "string" } },
                 { "type": "object" }
               ]},
-              "command": { "oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}] },
+              "command": { "$ref": "#/$defs/ServiceCommand" },
+              "entrypoint": { "$ref": "#/$defs/ServiceCommand" },
+              "restart": { "type": "string", "pattern": "^(no|always|unless-stopped|on-failure(:[1-9][0-9]*)?)$" },
+              "mem_limit": { "$ref": "#/$defs/MemorySize" },
+              "memswap_limit": { "$ref": "#/$defs/MemorySize" },
               "profiles": { "type": "array", "items": { "type": "string" } }
             }
           }
@@ -848,7 +859,7 @@
             },
             "memory_limits": {
               "type": "object",
-              "additionalProperties": { "type": "string", "pattern": "^[1-9][0-9]*[kmg]$" },
+              "additionalProperties": { "$ref": "#/$defs/MemorySize" },
               "description": "Memory caps by generated Compose service name; also disables swap for those services."
             },
             "mongo_cache_gb": {

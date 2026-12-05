@@ -143,8 +143,11 @@ are built on the host from the shipped bundle, as in v0.2. Environments that
 ship packages, processes or a frontend source need either `docker.registry` or
 `docker.delivery: ssh`.
 
-`services` entries accept `profiles`, so local-only helpers such as a mail
-catcher start with `docker compose --profile local up` and never in a release.
+`services` entries are Compose service definitions copied into the compose
+file. Besides `image` or `build`, they accept `command`, `entrypoint`,
+`environment`, `ports`, `volumes`, `depends_on`, `restart`, `mem_limit`,
+`memswap_limit` and `profiles`, so local-only helpers such as a mail catcher
+start with `docker compose --profile local up` and never in a release.
 
 ### Shared-host resource limits
 

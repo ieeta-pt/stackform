@@ -1,0 +1,117 @@
+version: "0.3"
+api: { basePath: /api, version: v1 }
+imports:
+  extras: { path: ./trustrisk_ext, package: trustrisk_ext, requires: ["cachetools>=5.5"] }
+mongo: { uri: "mongodb://localhost:27017", database: trustrisk }
+mcp:
+  name: trustrisk
+  instructions: |
+    Risk register of the caller's organizations.
+    Start from list_organizations, then read the risks and assets of one organization.
+  resource: https://mcp.trustiant.example/trustrisk/mcp
+  scope: mcp:trustrisk
+  client: trustrisk-mcp
+  audience: trustrisk
+  port: 8002
+  writes: true
+  extend: extras
+entities:
+  organization:
+    fields:
+      id: { type: id }
+      name: { type: string, required: true }
+  risk:
+    fields:
+      id: { type: id }
+      orgId: { type: string, required: true }
+      name: { type: string, required: true }
+      status: { type: string }
+      ownerId: { type: string }
+      internalNotes: { type: string }
+  asset:
+    fields:
+      id: { type: id }
+      orgId: { type: string, required: true }
+      name: { type: string, required: true }
+      criticality: { type: number }
+  control:
+    fields:
+      id: { type: id }
+      orgId: { type: string, required: true }
+      title: { type: string, required: true }
+  auditLog:
+    fields:
+      id: { type: id }
+      action: { type: string, required: true }
+repositories:
+  organizations: { entity: organization }
+  risks: { entity: risk }
+  assets: { entity: asset }
+  controls: { entity: control }
+  auditLogs: { entity: auditLog }
+services:
+  organizations: { repository: organizations }
+  risks: { repository: risks }
+  assets: { repository: assets }
+  controls: { repository: controls }
+  auditLogs: { repository: auditLogs }
+controllers:
+  organizations:
+    base_path: /orgs
+    routes:
+      list:
+        service: organizations
+        method: GET
+        path: ""
+        access: public
+        pagination: { strategy: offset, size: { default: 25, max: 100 }, sort: [{ field: name }] }
+      get: { service: organizations, method: GET, path: "/{id}", access: public }
+  risks:
+    base_path: /orgs
+    mcp:
+      description: Risks of one organization the caller can see.
+      fallback: [myRisks]
+      omit: [internalNotes]
+    routes:
+      list:
+        service: risks
+        method: GET
+        path: "/{orgId}/risks"
+        access: public
+        pagination: { strategy: keyset, envelope: true, size: { default: 50, max: 200 }, sort: [{ field: name }, { field: id }] }
+      get: { service: risks, method: GET, path: "/{orgId}/risks/{id}", access: public }
+      create: { service: risks, method: POST, path: "/{orgId}/risks", access: public }
+      update: { service: risks, method: PATCH, path: "/{orgId}/risks/{id}", access: public }
+      delete: { service: risks, method: DELETE, path: "/{orgId}/risks/{id}", access: public }
+    bulk:
+      update: { fields: [status, ownerId], max: 100 }
+      delete: {}
+  myRisks:
+    base_path: /orgs
+    mcp: false
+    routes:
+      list:
+        service: risks
+        method: GET
+        path: "/{orgId}/my-risks"
+        access: public
+        pagination: { strategy: keyset, envelope: true, size: { default: 50, max: 200 }, sort: [{ field: name }, { field: id }] }
+  assets:
+    base_path: /orgs
+    routes:
+      list: { service: assets, method: GET, path: "/{orgId}/assets", access: public }
+      get: { service: assets, method: GET, path: "/{orgId}/assets/{id}", access: public }
+      create: { service: assets, method: POST, path: "/{orgId}/assets", access: public }
+    bulk:
+      create: { max: 50 }
+  controls:
+    base_path: /orgs
+    mcp:
+      name: security_controls
+    routes:
+      list: { service: controls, method: GET, path: "/{orgId}/controls", access: public }
+  auditLogs:
+    base_path: /audit-logs
+    mcp: false
+    routes:
+      list: { service: auditLogs, method: GET, path: "", access: public }

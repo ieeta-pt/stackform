@@ -13,7 +13,7 @@ without `mcp` gets the same bundle as before.
 stackform build api.yaml all -o ./target
 uv lock --project target/mcp
 cd target
-cp mcp.env.example mcp.env   # then set the issuer URL and the client secret
+cp mcp.env.example mcp.env   # then set the client secret
 docker compose up -d
 ```
 
@@ -44,26 +44,26 @@ published port, as `APP_PORT` does for `app`.
 
 ## `mcp.env`
 
-Behind an API on `deploy.port: 8000` with prefix `/api/v1`, the bundle's
-`mcp.env.example` reads:
+Behind an API on `deploy.port: 8000` with prefix `/api/v1`, for an `mcp`
+block declaring `issuer` but no `api`, the bundle's `mcp.env.example` reads:
 
 ```sh
 REGISTER_MCP_API_URL=http://app:8000/api/v1
 REGISTER_MCP_RESOURCE_URL=https://register.example.com/mcp
+REGISTER_MCP_ISSUER_URL=https://auth.example.com/realms/register
 REGISTER_MCP_CLIENT_ID=register-mcp
 REGISTER_MCP_AUDIENCE=register
 REGISTER_MCP_SCOPE=mcp:register
 REGISTER_MCP_ALLOW_WRITES=false
-REGISTER_MCP_ISSUER_URL=
 REGISTER_MCP_CLIENT_SECRET=
 ```
 
 | Variable | Value in the bundle |
 | --- | --- |
-| `API_URL` | The `app` service, `http://app:<deploy.port><api prefix>` |
+| `API_URL` | The `mcp` block's `api`, else the `app` service, `http://app:<deploy.port><api prefix>` |
+| `ISSUER_URL` | The `mcp` block's `issuer`, else none: the deployment sets it |
 | `RESOURCE_URL`, `CLIENT_ID`, `AUDIENCE`, `SCOPE` | Defaults from the `mcp` block |
 | `ALLOW_WRITES` | `false`, so bulk tools stay off |
-| `ISSUER_URL` | None: the deployment sets it |
 | `CLIENT_SECRET` | None: the identity provider issues it |
 
 Every variable carries the `<NAME>_MCP_` prefix of the generated settings, and
@@ -84,7 +84,8 @@ REGISTER_MCP_AUDIENCE: register-staging
 REGISTER_MCP_ALLOW_WRITES: true
 ```
 
-The playbook fails when `REGISTER_MCP_ISSUER_URL` is unset. It reads the client
+Without `issuer` in the `mcp` block, the playbook fails when
+`REGISTER_MCP_ISSUER_URL` is unset. It reads the client
 secret from `.secrets/REGISTER_MCP_CLIENT_SECRET` and fails when that file is
 missing: unlike the backend's secrets, which the playbook generates, this one
 comes from the identity provider.

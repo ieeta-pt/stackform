@@ -29,7 +29,7 @@ mcp:
 | `name` | `^[a-z][a-z0-9_]*$`, required | Server name. The generated package is `<name>_mcp` |
 | `instructions` | string | Server instructions shown to the model |
 | `resource` | `http(s)` URL, required | RFC 9728 protected resource URL |
-| `api` | `http(s)` URL | Base URL of the REST API, including its prefix |
+| `api` | `http(s)` URL | Base URL of the REST API, including its prefix. The default is the Docker bundle's `app` service, `http://app:<deploy.port><api prefix>` |
 | `issuer` | `http(s)` URL | Issuer of the authorization server, checked against the token `iss` claim |
 | `scope` | string, required | Scope advertised in the protected resource metadata and required on incoming tokens |
 | `client` | string, required | Confidential client that exchanges the caller's token for an API token |
@@ -40,8 +40,9 @@ mcp:
 
 Every URL and id is a default. `<NAME>_MCP_*` environment variables override
 them at runtime, for example to point a staging server at another audience.
-Without `api` or `issuer`, the server needs `<NAME>_MCP_API_URL` or
-`<NAME>_MCP_ISSUER_URL` to start.
+Without `api`, the server needs `<NAME>_MCP_API_URL` to start, unless a
+`deploy:` section with `runtime: docker` derives it; without `issuer`,
+`<NAME>_MCP_ISSUER_URL`.
 
 ## Controller hints
 

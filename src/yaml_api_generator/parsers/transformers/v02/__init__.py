@@ -150,20 +150,20 @@ class V02Transformer:
         file_routes, file_route_errors = self._files.derive(collections, routes)
         prefix = api_prefix(api_data)
         bulk_routes, bulk_route_errors = self._bulk.derive(controllers_data, routes, collections, prefix)
+        providers = parse_providers(providers_data)
+        api = self._route.build_api(api_data)
+        deploy = self._route.build_deploy(resolved.get("deploy"), api, providers, datastores)
         mcp, mcp_errors = self._mcp.derive(
             resolved.get("mcp"), controllers_data, routes, bulk_routes, collections,
-            mcp_extend, prefix,
+            mcp_extend, prefix, deploy,
         )
         if file_route_errors or bulk_route_errors or mcp_errors:
             raise ConfigErrors(file_route_errors + bulk_route_errors + mcp_errors)
-
-        providers = parse_providers(providers_data)
 
         dtos, dto_errors = self._dto.transform(dtos_data)
         if dto_errors:
             raise ConfigErrors(dto_errors)
 
-        api = self._route.build_api(api_data)
         return IRDocument(
             version=str(resolved["version"]),
             api=api,
@@ -181,7 +181,7 @@ class V02Transformer:
             file_routes=file_routes,
             bulk_routes=bulk_routes,
             mcp=mcp,
-            deploy=self._route.build_deploy(resolved.get("deploy"), api, providers, datastores),
+            deploy=deploy,
             repositories=repositories,
             providers=providers,
             policies=policies,

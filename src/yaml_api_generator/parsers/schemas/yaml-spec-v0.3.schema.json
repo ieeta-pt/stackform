@@ -1271,7 +1271,7 @@
           "$ref": "#/$defs/McpUrl"
         },
         "api": {
-          "description": "Base URL of the REST API, including its prefix.",
+          "description": "Base URL of the REST API, including its prefix. Defaults to the Docker bundle's app service.",
           "$ref": "#/$defs/McpUrl"
         },
         "issuer": {

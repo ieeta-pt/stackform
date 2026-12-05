@@ -63,7 +63,7 @@ def build_deploy_context(
             app_environment=app_environment,
             secret_env_names=secret_env_names,
             app_volumes=tuple(fd.volume for fd in file_deployments if fd.volume),
-            mcp=DeployMcp(ir.mcp, f"http://app:{deploy.port}{ir.api.prefix}") if ir.mcp else None,
+            mcp=DeployMcp(ir.mcp) if ir.mcp else None,
         )
 
     if deploy.runtime == "systemd":

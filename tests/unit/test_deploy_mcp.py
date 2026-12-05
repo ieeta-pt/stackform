@@ -21,6 +21,7 @@ ISSUER_URL = f"{PREFIX}ISSUER_URL"
 AUDIENCE = f"{PREFIX}AUDIENCE"
 ALLOW_WRITES = f"{PREFIX}ALLOW_WRITES"
 ISSUER = "https://idp.example/realms/trustrisk"
+DECLARED_ISSUER = "https://auth.trustiant.example/realms/trustiant"
 MCP_ENV = "mcp.env"
 
 requires_docker = pytest.mark.skipif(shutil.which("docker") is None, reason="docker is not installed")
@@ -31,12 +32,16 @@ def _without_mcp(spec):
     del spec["mcp"]
 
 
-CASES = {"mcp": lambda spec: None, "plain": _without_mcp}
+def _without_urls(spec):
+    del spec["mcp"]["api"], spec["mcp"]["issuer"]
 
 
-def _bundle(case: str, output: Path) -> Path:
+CASES = {"mcp": lambda spec: None, "plain": _without_mcp, "undeclared": _without_urls}
+
+
+def _bundle(case: str, output: Path, port: int = 8000) -> Path:
     spec = yaml.safe_load(SPEC.read_text())
-    spec["deploy"] = {"runtime": "docker", "name": "trustrisk"}
+    spec["deploy"] = {"runtime": "docker", "name": "trustrisk", "port": port}
     CASES[case](spec)
     ir = generate_ir(spec, SPEC.parent).ir
     generate_deploy(ir, "main:app", "localhost", "ubuntu", "~/.ssh/id_rsa", str(output), SPEC.parent)
@@ -51,7 +56,7 @@ def _read_env(path: Path) -> dict[str, str]:
     return dict(line.split("=", 1) for line in path.read_text().splitlines())
 
 
-@pytest.mark.parametrize("case", CASES)
+@pytest.mark.parametrize("case", ["mcp", "plain"])
 def test_bundle_matches_the_snapshot(case, tmp_path):
     assert_matches_snapshot(_bundle(case, tmp_path / "deploy"), SNAPSHOTS / "deploy" / case)
 
@@ -86,6 +91,20 @@ def test_client_secret_is_read_from_the_provider_issued_file(tmp_path):
         f"{CLIENT_SECRET}=",
         f"{CLIENT_SECRET}={{{{ lookup('ansible.builtin.file', playbook_dir + '/.secrets/{CLIENT_SECRET}') }}}}",
     }
+
+
+@pytest.mark.parametrize(
+    ("case", "settings"),
+    [
+        ("mcp", {f"{PREFIX}API_URL": "http://app:8000/api/v1", ISSUER_URL: DECLARED_ISSUER}),
+        ("undeclared", {f"{PREFIX}API_URL": "http://app:9000/api/v1", ISSUER_URL: "", CLIENT_SECRET: ""}),
+    ],
+    ids=["declared", "derived"],
+)
+def test_mcp_env_example_defaults_the_urls_to_the_spec(case, settings, tmp_path):
+    example = _read_env(_bundle(case, tmp_path, port=9000) / "mcp.env.example")
+
+    assert {name: example[name] for name in settings} == settings
 
 
 def _resolved_services(bundle: Path, **settings: str) -> dict[str, dict]:
@@ -157,13 +176,22 @@ def test_playbook_renders_mcp_env_from_inventory_variables(tmp_path):
 
 
 @requires_ansible
+def test_playbook_defaults_the_issuer_url_to_the_spec(tmp_path):
+    bundle = _bundle("mcp", tmp_path)
+
+    _render_mcp_env(bundle, "s3cr3t").check_returncode()
+
+    assert _read_env(bundle / MCP_ENV)[ISSUER_URL] == DECLARED_ISSUER
+
+
+@requires_ansible
 @pytest.mark.parametrize(
-    ("client_secret", "variables"),
-    [(None, {ISSUER_URL: ISSUER}), ("s3cr3t", {})],
+    ("case", "client_secret", "variables"),
+    [("mcp", None, {ISSUER_URL: ISSUER}), ("undeclared", "s3cr3t", {})],
     ids=["without the issued client secret", "without an issuer url"],
 )
-def test_playbook_fails_without_a_provider_setting(client_secret, variables, tmp_path):
-    bundle = _bundle("mcp", tmp_path)
+def test_playbook_fails_without_a_provider_setting(case, client_secret, variables, tmp_path):
+    bundle = _bundle(case, tmp_path)
 
     assert _render_mcp_env(bundle, client_secret, **variables).returncode != 0
     assert not (bundle / MCP_ENV).exists()

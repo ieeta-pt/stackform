@@ -27,17 +27,17 @@ class DeployMcp:
     """The spec's MCP server as a compose service reading its own env file, apart from the backend's."""
 
     server: IRMcp
-    api_url: str
 
     def _env(self, setting: str) -> str:
         return f"{self.server.env_prefix}{setting}"
 
     @property
-    def settings(self) -> dict[str, str]:
-        """Settings a deployment may override, with the values the bundle defaults them to."""
+    def _defaults(self) -> dict[str, str | None]:
+        """Settings a deployment may override, with the values the bundle defaults them to, if any."""
         defaults = {
-            "API_URL": self.api_url,
+            "API_URL": self.server.api,
             "RESOURCE_URL": self.server.resource,
+            "ISSUER_URL": self.server.issuer,
             "CLIENT_ID": self.server.client,
             "AUDIENCE": self.server.audience,
             "SCOPE": self.server.scope,
@@ -46,13 +46,23 @@ class DeployMcp:
         return {self._env(setting): value for setting, value in defaults.items()}
 
     @property
-    def issuer_url(self) -> str:
-        return self._env("ISSUER_URL")
+    def settings(self) -> dict[str, str]:
+        return {name: value for name, value in self._defaults.items() if value is not None}
+
+    @property
+    def required(self) -> tuple[str, ...]:
+        """Settings without a default, which the deployment must set."""
+        return tuple(name for name, value in self._defaults.items() if value is None)
 
     @property
     def client_secret(self) -> str:
         """Issued by the identity provider, so the bundle never generates it."""
         return self._env("CLIENT_SECRET")
+
+    @property
+    def unset(self) -> tuple[str, ...]:
+        """Settings left empty in the example env file."""
+        return (*self.required, self.client_secret)
 
 
 @dataclass(frozen=True)

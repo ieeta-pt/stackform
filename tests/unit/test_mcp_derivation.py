@@ -149,13 +149,34 @@ def test_extend_requirements_are_validated():
     ]
 
 
-def test_runtime_urls_are_optional():
-    def drop_urls(spec):
-        del spec["mcp"]["api"], spec["mcp"]["issuer"]
+def _with(sections, *dropped):
+    def mutate(spec):
+        spec.update(sections)
+        for key in dropped:
+            del spec["mcp"][key]
 
-    mcp = _ir(drop_urls).mcp
+    return mutate
 
-    assert (mcp.api, mcp.issuer) == (None, None)
+
+@pytest.mark.parametrize(
+    ("sections", "api"),
+    [
+        ({}, None),
+        ({"deploy": {"runtime": "systemd"}}, None),
+        ({"deploy": {"runtime": "docker", "port": 9000}}, "http://app:9000/api/v1"),
+    ],
+    ids=["no deploy", "systemd", "docker"],
+)
+def test_runtime_urls_are_optional_and_the_api_defaults_to_the_docker_app_service(sections, api):
+    mcp = _ir(_with(sections, "api", "issuer")).mcp
+
+    assert (mcp.api, mcp.issuer) == (api, None)
+
+
+def test_declared_api_overrides_the_docker_app_service():
+    mcp = _ir(_with({"deploy": {"runtime": "docker", "port": 9000}})).mcp
+
+    assert mcp.api == "http://localhost:8000/api/v1"
 
 
 def test_spec_without_the_block_has_no_server():

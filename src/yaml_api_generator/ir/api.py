@@ -542,7 +542,7 @@ class IRMcp:
     client: str
     audience: str
     instructions: str = ""
-    # Runtime defaults; without them the server needs <NAME>_MCP_API_URL and <NAME>_MCP_ISSUER_URL.
+    # Runtime defaults; api falls back to the Docker bundle's app service.
     api: str | None = None
     issuer: str | None = None
     port: int = 8000

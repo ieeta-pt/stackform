@@ -15,6 +15,7 @@ from typing import Any
 from yaml_api_generator.ir import (
     IRBulkRoute,
     IRCollection,
+    IRDeploy,
     IRMcp,
     IRMcpTool,
     IRRoute,
@@ -39,6 +40,7 @@ class McpTransformer:
         collections: dict[str, IRCollection],
         extend: IRVendoredImport | None,
         prefix: str,
+        deploy: IRDeploy | None,
     ) -> tuple[IRMcp | None, list[ConfigError]]:
         if config is None:
             return None, []
@@ -56,7 +58,7 @@ class McpTransformer:
             *_collisions(tools),
             *_unknown_extend(config.get("extend"), extend),
         ]
-        return IRMcp(**config | {"extend": extend}, tools=tools), errors
+        return IRMcp(**{"api": _compose_api(deploy, prefix)} | config | {"extend": extend}, tools=tools), errors
 
 
 @dataclass(frozen=True)
@@ -209,6 +211,11 @@ class _Controller:
                 path=location,
                 hint="Remove a fallback from the cycle",
             )
+
+
+def _compose_api(deploy: IRDeploy | None, prefix: str) -> str | None:
+    """The API as the Docker bundle's mcp service reaches it, through the app service."""
+    return f"http://app:{deploy.port}{prefix}" if deploy and deploy.runtime == "docker" else None
 
 
 def _single(routes: tuple[IRRoute, ...]) -> IRRoute | None:

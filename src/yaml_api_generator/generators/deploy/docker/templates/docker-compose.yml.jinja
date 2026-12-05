@@ -146,7 +146,7 @@ services:
     env_file:
       - mcp.env
     ports:
-      - "${MCP_PORT:-{{ ctx.mcp.server.port }}}:{{ ctx.mcp.server.port }}"
+      - "${BIND_ADDRESS:-0.0.0.0}:${MCP_PORT:-{{ ctx.mcp.server.port }}}:{{ ctx.mcp.server.port }}"
     depends_on:
       - {{ asgi.name }}
     restart: unless-stopped

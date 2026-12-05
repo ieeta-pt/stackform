@@ -38,7 +38,7 @@ services:
     env_file:
       - mcp.env
     ports:
-      - "${MCP_PORT:-8002}:8002"
+      - "${BIND_ADDRESS:-0.0.0.0}:${MCP_PORT:-8002}:8002"
     depends_on:
       - app
     restart: unless-stopped

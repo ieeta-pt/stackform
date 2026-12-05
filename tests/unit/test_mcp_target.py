@@ -31,18 +31,24 @@ READ_TOOLS = {
 }
 
 
-def _read_only(spec):
-    del spec["mcp"]["extend"]
+def _minimal(spec):
+    for key in ("extend", "api", "issuer"):
+        del spec["mcp"][key]
     spec["mcp"]["writes"] = False
 
 
-CASES = {"extended": lambda spec: None, "read-only": _read_only}
+CASES = {"extended": lambda spec: None, "minimal": _minimal}
 
 EXPECTED_TOOLS = {
     "extended": READ_TOOLS
     | {"bulk_update_risks", "bulk_delete_risks", "bulk_create_assets", "list_methodologies", "risk_matrix"},
-    "read-only": READ_TOOLS,
+    "minimal": READ_TOOLS,
 }
+
+BLOCK_URLS = ["http://app:8000/api/v1", "https://auth.trustiant.example/realms/trustiant"]
+ENV_URLS = ["http://localhost:8000/api/v1", "https://auth.example.com/realms/trustiant"]
+URL_ENV = dict(zip(("TRUSTRISK_MCP_API_URL", "TRUSTRISK_MCP_ISSUER_URL"), ENV_URLS))
+RUNTIME_ENV = {"extended": {}, "minimal": URL_ENV}
 
 LIST_TOOLS = """
 import asyncio, json
@@ -54,12 +60,33 @@ server = build_server(PRODUCT, Settings())
 print(json.dumps(sorted(tool.name for tool in asyncio.run(server.list_tools()))))
 """
 
+SETTINGS_URLS = """
+import json
+from trustrisk_mcp.settings import Settings
+
+settings = Settings()
+print(json.dumps([str(settings.api_url), str(settings.issuer_url)]))
+"""
+
 
 def _build(case: str, output: Path) -> Path:
     spec = yaml.safe_load(SPEC.read_text())
     CASES[case](spec)
     generate_mcp(generate_ir(spec, SPEC.parent).ir, output)
     return output
+
+
+def _run(output: Path, script: str, env: dict[str, str]):
+    """JSON printed by ``script`` run against the generated package under ``env``."""
+    env = os.environ | {
+        "PYTHONPATH": str(output / "src"),
+        "TRUSTRISK_MCP_CLIENT_SECRET": "secret",
+        "TRUSTRISK_MCP_ALLOW_WRITES": "true",
+    } | env
+    ran = subprocess.run(
+        [sys.executable, "-c", script], env=env, cwd=output.parent, check=True, capture_output=True, text=True
+    )
+    return json.loads(ran.stdout)
 
 
 @pytest.mark.parametrize("case", CASES)
@@ -76,18 +103,13 @@ def test_rebuilding_into_the_same_directory_is_stable(tmp_path):
 @pytest.mark.parametrize("case", CASES)
 def test_generated_package_serves_the_derived_tools_on_restmcp(case, tmp_path):
     output = _build(case, tmp_path / "mcp")
-    env = os.environ | {
-        "PYTHONPATH": str(output / "src"),
-        "TRUSTRISK_MCP_API_URL": "http://localhost:8000/api/v1",
-        "TRUSTRISK_MCP_ISSUER_URL": "https://auth.example.com/realms/trustiant",
-        "TRUSTRISK_MCP_CLIENT_SECRET": "secret",
-        "TRUSTRISK_MCP_ALLOW_WRITES": "true",
-    }
-    listed = subprocess.run(
-        [sys.executable, "-c", LIST_TOOLS], env=env, cwd=tmp_path, check=True, capture_output=True, text=True
-    )
 
-    assert set(json.loads(listed.stdout)) == EXPECTED_TOOLS[case]
+    assert set(_run(output, LIST_TOOLS, RUNTIME_ENV[case])) == EXPECTED_TOOLS[case]
+
+
+@pytest.mark.parametrize(("env", "expected"), [({}, BLOCK_URLS), (URL_ENV, ENV_URLS)], ids=["block", "environment"])
+def test_block_urls_are_settings_defaults_the_environment_overrides(env, expected, tmp_path):
+    assert _run(_build("extended", tmp_path / "mcp"), SETTINGS_URLS, env) == expected
 
 
 def test_build_all_writes_the_server_next_to_the_backend(tmp_path):

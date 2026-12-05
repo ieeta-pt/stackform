@@ -542,6 +542,9 @@ class IRMcp:
     client: str
     audience: str
     instructions: str = ""
+    # Runtime defaults; api falls back to the Docker bundle's app service.
+    api: str | None = None
+    issuer: str | None = None
     port: int = 8000
     # Compile-time ceiling for bulk tools; the runtime must also allow writes.
     writes: bool = False

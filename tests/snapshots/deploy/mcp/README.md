@@ -20,7 +20,7 @@ MONGO_DB=trustrisk
 ```
 
 The `mcp` service reads `mcp.env` instead, never `.env`. Copy `mcp.env.example`
-to `mcp.env`, then set `TRUSTRISK_MCP_ISSUER_URL` and `TRUSTRISK_MCP_CLIENT_SECRET`.
+to `mcp.env`, then set `TRUSTRISK_MCP_CLIENT_SECRET`.
 
 ### 2. Start Services
 
@@ -53,7 +53,6 @@ docker compose logs -f
   - Built from: `mcp/`, locked once with `uv lock --project mcp`
   - API: `http://app:8000/api/v1`
   - Settings: `mcp.env`; the playbook renders it from inventory variables of the same names, falling back to the defaults in `mcp.env.example`
-  - Issuer URL: the playbook fails unless the inventory sets `TRUSTRISK_MCP_ISSUER_URL`
   - Client secret: the playbook fails unless `.secrets/TRUSTRISK_MCP_CLIENT_SECRET` holds the identity provider's secret
   - Bulk writes: off until `TRUSTRISK_MCP_ALLOW_WRITES=true`
 

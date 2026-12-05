@@ -14,6 +14,8 @@ mcp:
   instructions: |
     Risk register. Read tools are safe.
   resource: https://register.example.com/mcp
+  api: http://localhost:8000/api/v1
+  issuer: https://auth.example.com/realms/register
   scope: mcp:register
   client: register-mcp
   audience: register
@@ -27,6 +29,8 @@ mcp:
 | `name` | `^[a-z][a-z0-9_]*$`, required | Server name. The generated package is `<name>_mcp` |
 | `instructions` | string | Server instructions shown to the model |
 | `resource` | `http(s)` URL, required | RFC 9728 protected resource URL |
+| `api` | `http(s)` URL | Base URL of the REST API, including its prefix. The default is the Docker bundle's `app` service, `http://app:<deploy.port><api prefix>` |
+| `issuer` | `http(s)` URL | Issuer of the authorization server, checked against the token `iss` claim |
 | `scope` | string, required | Scope advertised in the protected resource metadata and required on incoming tokens |
 | `client` | string, required | Confidential client that exchanges the caller's token for an API token |
 | `audience` | string, required | Audience requested for the API token |
@@ -36,6 +40,9 @@ mcp:
 
 Every URL and id is a default. `<NAME>_MCP_*` environment variables override
 them at runtime, for example to point a staging server at another audience.
+Without `api`, the server needs `<NAME>_MCP_API_URL` to start, unless a
+`deploy:` section with `runtime: docker` derives it; without `issuer`,
+`<NAME>_MCP_ISSUER_URL`.
 
 ## Controller hints
 
@@ -115,8 +122,8 @@ target/mcp/
 ```
 
 The generated code is data: one `Product` holding a `Resource` per tool, with
-paths relative to the API prefix, so `<NAME>_MCP_API_URL` is the API URL
-including it, such as `http://localhost:8000/api/v1`. All behaviour lives in
+paths relative to the API prefix, so `api` and `<NAME>_MCP_API_URL` are the
+API URL including it, such as `http://localhost:8000/api/v1`. All behaviour lives in
 [restmcp](https://github.com/ieeta-pt/stackform/tree/main/restmcp), whose
 README lists the remaining settings and the tools each resource yields. With
 `writes: false`, resources carry no bulk writes whatever `ALLOW_WRITES` says.

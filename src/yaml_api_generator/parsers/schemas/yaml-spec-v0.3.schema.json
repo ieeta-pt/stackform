@@ -1268,9 +1268,15 @@
         },
         "resource": {
           "description": "RFC 9728 protected resource URL.",
-          "type": "string",
-          "format": "uri",
-          "pattern": "^https?://\\S+$"
+          "$ref": "#/$defs/McpUrl"
+        },
+        "api": {
+          "description": "Base URL of the REST API, including its prefix. Defaults to the Docker bundle's app service.",
+          "$ref": "#/$defs/McpUrl"
+        },
+        "issuer": {
+          "description": "Issuer of the authorization server, checked against the token iss claim.",
+          "$ref": "#/$defs/McpUrl"
         },
         "scope": {
           "description": "Scope advertised in the protected resource metadata and required on incoming tokens.",
@@ -1337,6 +1343,11 @@
     "McpName": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "McpUrl": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://\\S+$"
     },
     "PaginationConfig": {
       "description": "Controller pagination.",

@@ -43,9 +43,22 @@ def _summary(tool):
 def test_server_settings_come_from_the_root_block():
     mcp = _ir().mcp
 
-    assert (mcp.name, mcp.resource, mcp.scope, mcp.client, mcp.audience, mcp.port, mcp.writes, mcp.extend.alias) == (
+    assert (
+        mcp.name,
+        mcp.resource,
+        mcp.api,
+        mcp.issuer,
+        mcp.scope,
+        mcp.client,
+        mcp.audience,
+        mcp.port,
+        mcp.writes,
+        mcp.extend.alias,
+    ) == (
         "register",
         "https://register.example.com/mcp",
+        "http://localhost:8000/api/v1",
+        "https://auth.example.com/realms/register",
         "mcp:register",
         "register-mcp",
         "register",
@@ -134,6 +147,36 @@ def test_extend_requirements_are_validated():
     assert _errors(lambda spec: spec["imports"]["extras"].update(requires=["not a requirement"])) == [
         ("IMPORT_REQUIRES_INVALID", "imports")
     ]
+
+
+def _with(sections, *dropped):
+    def mutate(spec):
+        spec.update(sections)
+        for key in dropped:
+            del spec["mcp"][key]
+
+    return mutate
+
+
+@pytest.mark.parametrize(
+    ("sections", "api"),
+    [
+        ({}, None),
+        ({"deploy": {"runtime": "systemd"}}, None),
+        ({"deploy": {"runtime": "docker", "port": 9000}}, "http://app:9000/api/v1"),
+    ],
+    ids=["no deploy", "systemd", "docker"],
+)
+def test_runtime_urls_are_optional_and_the_api_defaults_to_the_docker_app_service(sections, api):
+    mcp = _ir(_with(sections, "api", "issuer")).mcp
+
+    assert (mcp.api, mcp.issuer) == (api, None)
+
+
+def test_declared_api_overrides_the_docker_app_service():
+    mcp = _ir(_with({"deploy": {"runtime": "docker", "port": 9000}})).mcp
+
+    assert mcp.api == "http://localhost:8000/api/v1"
 
 
 def test_spec_without_the_block_has_no_server():
@@ -257,10 +300,12 @@ def test_mcp_errors_are_reported_with_bulk_errors():
         lambda spec: _hint(spec, "risks").update(name="Risks"),
         lambda spec: spec["mcp"].pop("audience"),
         lambda spec: spec["mcp"].update(resource="register"),
+        lambda spec: spec["mcp"].update(api="app:8000/api/v1"),
+        lambda spec: spec["mcp"].update(issuer="keycloak"),
         lambda spec: spec["mcp"].update(port=0),
         lambda spec: spec.update(version="0.2"),
     ],
-    ids=["route-key", "name-pattern", "required", "resource-url", "port", "v0.2"],
+    ids=["route-key", "name-pattern", "required", "resource-url", "api-url", "issuer-url", "port", "v0.2"],
 )
 def test_schema_rejects_out_of_grammar_keys(mutate):
     assert {code for code, _ in _errors(mutate)} == {"SCHEMA_VALIDATION_ERROR"}

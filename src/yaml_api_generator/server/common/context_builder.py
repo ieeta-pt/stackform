@@ -13,7 +13,6 @@ from .server_context import (
     RuntimeAccessRule,
     RuntimeAppConfig,
     RuntimeAuthConfig,
-    RuntimeBulkRouteDescriptor,
     RuntimeCollectionDescriptor,
     RuntimeContext,
     RuntimeFileRouteDescriptor,
@@ -56,7 +55,6 @@ def build_runtime_context(document: IRDocument) -> RuntimeContext:
         spec_version=document.version,
         session=session,
         file_routes=_build_file_routes(document),
-        bulk_routes=_build_bulk_routes(document),
     )
 
 
@@ -188,19 +186,6 @@ def _build_file_routes(document: IRDocument) -> tuple[RuntimeFileRouteDescriptor
             source=_runtime_route(route.source, document),
         )
         for route in document.file_routes
-    )
-
-
-def _build_bulk_routes(document: IRDocument) -> tuple[RuntimeBulkRouteDescriptor, ...]:
-    return tuple(
-        RuntimeBulkRouteDescriptor(
-            path=route.path,
-            envelope_name=route.envelope_name,
-            fields=route.fields,
-            max=route.max,
-            source=_runtime_route(route.source, document),
-        )
-        for route in document.bulk_routes
     )
 
 

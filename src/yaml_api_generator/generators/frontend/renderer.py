@@ -9,7 +9,6 @@ from jinja2 import ChoiceLoader, Environment, FileSystemLoader, TemplateNotFound
 from yaml_api_generator.ir.ui import ComponentNode, GeneratorContext, PropValue, UIView
 from .output import OutputFile
 from yaml_api_generator.ir.pack_manifest import Pack
-from yaml_api_generator.utils.strings import to_snake_case
 
 SHARED_TEMPLATES = Path(__file__).parent / "shared" / "templates"
 """Templates every pack may list in its scaffold, such as the `records.ts` data layer."""
@@ -353,7 +352,7 @@ def _create_jinja_env(templates_dir: Path) -> Environment:
     )
     env.filters["pascal_case"] = _pascal
     env.filters["camel_case"] = _camel
-    env.filters["snake_case"] = to_snake_case
+    env.filters["snake_case"] = _snake
     env.filters["kebab_case"] = _kebab
     return env
 
@@ -390,5 +389,11 @@ def _camel(name: str) -> str:
     return p[0].lower() + p[1:] if p else ""
 
 
+def _snake(name: str) -> str:
+    s = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", name)
+    s = re.sub(r"[_\-\s]+", "_", s)
+    return s.lower()
+
+
 def _kebab(name: str) -> str:
-    return to_snake_case(name).replace("_", "-")
+    return _snake(name).replace("_", "-")

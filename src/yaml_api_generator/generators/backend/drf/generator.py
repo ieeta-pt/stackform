@@ -15,7 +15,6 @@ from ..utils import (
     write_runtime_modules,
 )
 from ..validation import (
-    reject_bulk_routes,
     reject_cookie_delivery,
     reject_file_fields,
     reject_idp_trust,
@@ -43,7 +42,6 @@ class DRFGenerator(SharedLayersGenerator):
         reject_cookie_delivery(context, "drf")
         reject_external_login(context.auth.providers, "drf")
         reject_file_fields(context, "drf")
-        reject_bulk_routes(context, "drf")
         reject_idp_trust(context, "drf")
         reject_session_refresh(context, "drf")
         reject_unsigned_session_algorithm(context)

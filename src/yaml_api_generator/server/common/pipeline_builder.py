@@ -4,13 +4,7 @@ from yaml_api_generator.ir import IRDocumentBinding
 from .auth.session_tokens import SessionTokens
 from yaml_api_generator.runtime.files import RecordFiles
 from yaml_api_generator.runtime.mongo_operations import with_identity
-from .outcomes import ERROR_OUTCOMES
-from .server_context import (
-    RuntimeBulkRouteDescriptor,
-    RuntimeContext,
-    RuntimeFileRouteDescriptor,
-    RuntimeRouteDescriptor,
-)
+from .server_context import RuntimeContext, RuntimeFileRouteDescriptor, RuntimeRouteDescriptor
 from .pipeline import Pipeline
 from .repositories import RepositoryRegistry
 from .steps import (
@@ -45,7 +39,6 @@ from .steps.files import (
     remove_file,
     replace_file,
 )
-from .steps.bulk import FanOutStep
 from .steps.authorization import Admission, admit_record, admit_rows, screen_record
 from .steps.repositories import RecordLocator
 
@@ -163,12 +156,6 @@ class PipelineBuilder:
             path=route.path,
         )
 
-    def build_for_bulk_route(self, route: RuntimeBulkRouteDescriptor) -> Pipeline:
-        """The source route's principal, resolved once, then the source pipeline run per item."""
-        source = route.source
-        fan_out = FanOutStep(self.build_for_route(source), route.envelope, source.record_param, ERROR_OUTCOMES)
-        return self._pipeline(source, [*self._principal_steps(source), fan_out], path=route.path)
-
     def _pipeline(
         self, route: RuntimeRouteDescriptor, steps: list[Step], path: str | None = None
     ) -> Pipeline:
@@ -231,22 +218,20 @@ class PipelineBuilder:
         ]
         return self._pipeline(route, steps)
 
-    def _principal_steps(self, route: RuntimeRouteDescriptor) -> list[Step]:
-        if route.is_public or not self._ctx.auth.identity_collections:
-            return []
-        return [
-            ResolvePrincipalStep(
-                self._ctx.auth.identity_collections,
-                self._ctx.auth.identity_id_fields,
-                self._registry,
-                self._ctx.auth.providers,
-                self._ctx.collections,
-                tokens=self._tokens,
-            )
-        ]
-
     def _base_steps(self, route: RuntimeRouteDescriptor) -> list[Step]:
-        steps = self._principal_steps(route)
+        steps: list[Step] = []
+
+        if not route.is_public and self._ctx.auth.identity_collections:
+            steps.append(
+                ResolvePrincipalStep(
+                    self._ctx.auth.identity_collections,
+                    self._ctx.auth.identity_id_fields,
+                    self._registry,
+                    self._ctx.auth.providers,
+                    self._ctx.collections,
+                    tokens=self._tokens,
+                )
+            )
 
         if not route.is_public and any(binding.where for binding in _document_bindings(route)):
             steps.append(ResolveWhereBindingsStep(route.access_rules))

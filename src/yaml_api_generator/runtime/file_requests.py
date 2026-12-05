@@ -3,7 +3,7 @@
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
-from typing import Any, TypeVar
+from typing import Any
 
 from fastapi import Request
 from fastapi.exceptions import RequestValidationError
@@ -13,7 +13,6 @@ from .files import FileMetadata, Ingest, RecordFiles
 from .multipart import UploadPart, is_multipart, multipart_request_body, read_multipart
 
 Reader = Callable[..., Awaitable[Ingest]]
-Model = TypeVar("Model", bound=BaseModel)
 
 
 def upload_parts(request: Request) -> AsyncIterator[UploadPart]:
@@ -46,18 +45,14 @@ async def read_json(request: Request, files: RecordFiles, *, partial: bool) -> I
     return files.ingest_json(await json_body(request), partial=True)
 
 
-def parsed(model: type[Model], data: Any) -> Model:
+def validated(model: type[BaseModel], data: Mapping[str, Any], *, partial: bool) -> dict[str, Any]:
     try:
-        return model.model_validate(data)
+        return model.model_validate(data).model_dump(mode="json", exclude_unset=partial)
     except ValidationError as error:
         raise RequestValidationError(
             [{**issue, "loc": ("body", *issue["loc"])} for issue in error.errors(include_url=False)],
             body=data,
         ) from error
-
-
-def validated(model: type[BaseModel], data: Mapping[str, Any], *, partial: bool) -> dict[str, Any]:
-    return parsed(model, data).model_dump(mode="json", exclude_unset=partial)
 
 
 @asynccontextmanager

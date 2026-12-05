@@ -276,10 +276,6 @@ class RouteDescriptor:
         """Function name unique to this method and path across the whole API."""
         return to_py_identifier(f"handle_{self.method.lower()}{self.relative_path}")
 
-    def relative(self, path: str) -> str:
-        """``path``, a full path under the same API prefix as this route, without that prefix."""
-        return path.removeprefix(self.path.removesuffix(self.relative_path))
-
     @property
     def view_name(self) -> str:
         """Class name of the view serving every method on this route's path; ``/reports/{id}`` is ``ReportsByIdView``."""
@@ -311,17 +307,6 @@ class FileRouteDescriptor:
     def handler_name(self) -> str:
         suffix = "_item" if self.item else ""
         return f"{self.action}_{self.collection}_{to_py_identifier(self.field.name)}{suffix}"
-
-
-@dataclass(frozen=True)
-class BulkRouteDescriptor:
-    """A derived bulk endpoint; `source` is the record route it runs once per item, under that route's access."""
-
-    relative_path: str
-    envelope_name: str
-    fields: tuple[str, ...]
-    max: int
-    source: RouteDescriptor
 
 
 @dataclass(frozen=True)
@@ -490,7 +475,6 @@ class CompileContext:
     # Collection name -> its file fields, only for collections that have any.
     file_fields: dict[str, dict[str, IRFileField]] = field(default_factory=dict)
     file_routes: list[FileRouteDescriptor] = field(default_factory=list)
-    bulk_routes: list[BulkRouteDescriptor] = field(default_factory=list)
 
     @property
     def has_files(self) -> bool:

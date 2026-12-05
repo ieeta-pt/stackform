@@ -10,7 +10,6 @@ from yaml_api_generator.server.common.loader import SchemaManagement
 from ..compile_context import AppConfig, CompileContext, CorsConfig, SessionConfig
 
 from .auth_builder import AuthBuilder
-from .bulk_builder import BulkBuilder
 from .file_builder import FileBuilder
 from .model_builder import ModelBuilder
 from .repository_builder import RepositoryBuilder
@@ -26,7 +25,6 @@ class ContextBuilder:
         self._auth = AuthBuilder()
         self._repository = RepositoryBuilder()
         self._file = FileBuilder()
-        self._bulk = BulkBuilder()
 
     def build_context(
         self, document: IRDocument, managed: SchemaManagement = SchemaManagement()
@@ -145,7 +143,6 @@ class ContextBuilder:
             file_stores=self._file.build_file_stores(document),
             file_fields={name: col.files for name, col in document.collections.items() if col.files},
             file_routes=self._file.build_file_routes(document, routes),
-            bulk_routes=self._bulk.build_bulk_routes(document, routes),
         )
 
 

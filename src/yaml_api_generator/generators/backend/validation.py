@@ -75,21 +75,6 @@ def reject_file_fields(context: CompileContext, backend: str) -> None:
     )
 
 
-def reject_bulk_routes(context: CompileContext, backend: str) -> None:
-    """Reject bulk routes on backends that implement no bulk endpoint."""
-    errors = [
-        ConfigError(
-            code="BULK_UNSUPPORTED_TARGET",
-            message=f"Bulk route POST {route.relative_path} is not supported by the '{backend}' backend",
-            path="controllers",
-            hint="Generate for the 'fastapi' backend, or remove the controller's 'bulk' block",
-        )
-        for route in context.bulk_routes
-    ]
-    if errors:
-        raise ConfigErrors(errors)
-
-
 def reject_session_refresh(context: CompileContext, backend: str) -> None:
     """Reject rotation on backends that emit neither refresh tokens nor an endpoint."""
     if not context.session.refresh:

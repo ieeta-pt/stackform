@@ -389,8 +389,8 @@ def test_generated_sql_backend_returns_409_for_create_and_update(tmp_path):
             FastAPIGenerator(),
             "repositories.members",
             "conflicts",
-            "dependencies/error_outcomes.py",
-            "ConflictError: Outcome(409)",
+            "app.py",
+            "status_code=409",
         ),
         (
             DRFGenerator(),

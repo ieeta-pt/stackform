@@ -24,19 +24,6 @@ def to_pascal_case(name: str) -> str:
     return "".join(part.capitalize() for part in parts if part)
 
 
-def to_snake_case(name: str) -> str:
-    """Convert camelCase, kebab-case or spaced names to snake_case.
-
-    Examples:
-        >>> to_snake_case("riskAssessments")
-        'risk_assessments'
-        >>> to_snake_case("risk-assessments")
-        'risk_assessments'
-    """
-    spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", name)
-    return re.sub(r"[_\-\s]+", "_", spaced).lower()
-
-
 def to_py_identifier(name: str) -> str:
     """Sanitize an arbitrary name into a valid Python identifier.
 

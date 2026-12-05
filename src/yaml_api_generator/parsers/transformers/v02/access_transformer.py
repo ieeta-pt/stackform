@@ -145,14 +145,6 @@ class AccessTransformer:
             bind, bind_errors = parse_service_with(bind_raw, f"{path}.bind")
             errors.extend(bind_errors)
 
-        if "role" in rule and not identity_symbols:
-            errors.append(ConfigError(
-                code="ACCESS_ROLE_WITHOUT_IDENTITY",
-                message="access-rule 'role' requires an identity binding in given:",
-                path=f"{path}.role",
-                hint="Add '<symbol>: identity:<entity>' to given:",
-            ))
-
         if errors:
             return None, errors
 
@@ -161,7 +153,6 @@ class AccessTransformer:
 
         return IRAccessRule(
             principal=principal,
-            required_role=rule.get("role"),
             identity_symbols=identity_symbols,
             document_symbols=document_symbols,
             request_symbols=request_symbols,

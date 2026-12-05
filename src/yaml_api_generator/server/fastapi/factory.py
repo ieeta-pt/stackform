@@ -11,7 +11,6 @@ from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field, create_model
 
-from yaml_api_generator.runtime.outcomes import outcome_of
 from yaml_api_generator.runtime.dpop import DPoPProofFactory
 from yaml_api_generator.runtime.payloads import (
     CONSTRAINTS,
@@ -44,12 +43,12 @@ from ..common.server_context import (
     RuntimeIdentityDescriptor,
     RuntimeRouteDescriptor,
 )
-from ..common.outcomes import ERROR_OUTCOMES
 from ..common.pipeline import Pipeline
 from ..common.pipeline_builder import PipelineBuilder
 from ..common.repositories import BaseRepository, RepositoryRegistry
 from ..common.request_body import RecordBody, RequestBody
 from ..common.request_context import RequestContext
+from ..common.steps import ConflictError, ForbiddenError, NotFoundError, UnauthorizedError
 from ..common.steps.validation import credential_properties, login_properties
 from .session_cookie import clear_session_cookies, issue_csrf_token, set_session_cookies
 
@@ -140,21 +139,6 @@ def register_fastapi_routes(
     files = files or {}
     pipelines: dict[tuple[str, str], Pipeline] = {}
     pipeline_builder = PipelineBuilder(ctx=ctx, registry=registry, files=files)
-
-    for bulk_route in ctx.bulk_routes:
-        pipeline = pipeline_builder.build_for_bulk_route(bulk_route)
-        pipelines[(bulk_route.method, bulk_route.path)] = pipeline
-        app.add_api_route(
-            bulk_route.path,
-            _build_endpoint(pipeline, bulk_route.envelope, bulk_route.source, uses_cookie=ctx.session.uses_cookie),
-            methods=[bulk_route.method],
-            openapi_extra=_openapi_extra(
-                bulk_route.source,
-                ctx.auth,
-                requestBody=json_request_body(None, bulk_route.envelope, partial=False),
-                parameters=_path_parameters(bulk_route.path),
-            ),
-        )
 
     for route in ctx.routes:
         pipeline = pipeline_builder.build_for_route(route)
@@ -744,9 +728,18 @@ async def _execute(
             cookies=dict(getattr(request, "cookies", {})),
             upload=upload,
         )
-    except (*ERROR_OUTCOMES, FileError) as error:
-        outcome = outcome_of(error, ERROR_OUTCOMES)
-        raise HTTPException(status_code=outcome.code, detail=outcome.detail(error)) from error
+    except UnauthorizedError as error:
+        raise HTTPException(status_code=401, detail=str(error)) from error
+    except ForbiddenError as error:
+        raise HTTPException(status_code=403, detail=str(error)) from error
+    except NotFoundError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except ConflictError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except FileError as error:
+        raise HTTPException(status_code=error.status_code, detail=str(error)) from error
     return ctx
 
 

@@ -261,17 +261,7 @@ Every key a `version: "0.2"` spec accepts. `<name>` stands for a name you choose
 | `deploy.port` | integer | [configuration/deploy](configuration/deploy.md) |
 | `deploy.runtime` | `docker` \| `systemd` | [configuration/deploy](configuration/deploy.md) |
 | `deploy.services` | map | [configuration/deploy](configuration/deploy.md) |
-| `deploy.services.<name>.image` | string | [configuration/deploy](configuration/deploy.md) |
-| `deploy.services.<name>.build` | string or object | [configuration/deploy](configuration/deploy.md) |
-| `deploy.services.<name>.build.context` | string | [configuration/deploy](configuration/deploy.md) |
-| `deploy.services.<name>.build.dockerfile` | string | [configuration/deploy](configuration/deploy.md) |
-| `deploy.services.<name>.build.args` | map | [configuration/deploy](configuration/deploy.md) |
-| `deploy.services.<name>.ports` | list of integers or strings | [configuration/deploy](configuration/deploy.md) |
-| `deploy.services.<name>.environment` | map or list of strings | [configuration/deploy](configuration/deploy.md) |
-| `deploy.services.<name>.volumes` | list of strings | [configuration/deploy](configuration/deploy.md) |
-| `deploy.services.<name>.depends_on` | list of strings or map | [configuration/deploy](configuration/deploy.md) |
-| `deploy.services.<name>.depends_on.<name>.condition` | `service_started` \| `service_healthy` \| `service_completed_successfully` | [configuration/deploy](configuration/deploy.md) |
-| `deploy.services.<name>.command` | string or list of strings | [configuration/deploy](configuration/deploy.md) |
+| `deploy.services.<name>` | Compose service definition, passed verbatim | [configuration/deploy](configuration/deploy.md) |
 | `deploy.include` | list of strings | [configuration/deploy](configuration/deploy.md) |
 | `deploy.mongo` | object | [configuration/deploy](configuration/deploy.md) |
 | `deploy.mongo.local` | boolean | [configuration/deploy](configuration/deploy.md) |

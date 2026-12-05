@@ -21,7 +21,7 @@ deploy:
     restart: on-failure    # optional, default: on-failure
   include:                 # optional, docker only: Compose files to include
     - monitoring.compose.yml
-  services:                # optional, docker only: extra Compose services
+  services:                # optional, docker only: Compose services, passed verbatim
     worker:
       build: ./worker
       environment: { QUEUE: jobs }
@@ -75,25 +75,17 @@ Paths copied into the top-level `include:` of the generated `docker-compose.yml`
 
 ### `services`
 
-Type: map of service name to service. Optional; used by `runtime: docker`.
+Type: map of service name to Compose service definition. Optional; used by `runtime: docker`.
 
-Extra Compose services added to the stack. Each needs `image` or `build`:
+Compose service definitions added to the stack. Each entry is passed to Compose verbatim and validated by Docker, so every key of the installed Compose version works. Top-level resources such as named volumes or networks, or whole Compose files, belong in [`include`](#include).
 
-| Key | Type | Description |
-|-----|------|-------------|
-| `image` | string | Image to run. |
-| `build` | string or `{ context, dockerfile, args }` | Build context relative to the spec. It must be a subdirectory of the spec's directory; it is copied into the output so the bundle is self-contained. |
-| `ports` | list of integers or strings | Published ports. |
-| `environment` | map of strings, or list of `KEY=value` strings | Environment variables. |
-| `volumes` | list of strings | Volume mounts. |
-| `depends_on` | list of service names, or map of name to `{ condition }` | Start order; `condition` is `service_started`, `service_healthy` or `service_completed_successfully`. |
-| `command` | string or list of strings | Command override. |
+stackform changes only a relative `build` path (string or `build.context`): it must be a subdirectory of the spec's directory, and it is copied into the output and rewritten to that copy so the bundle is self-contained.
 
 ## Errors
 
 | Code / message | Cause |
 |----------------|-------|
-| `SCHEMA_VALIDATION_ERROR` | `runtime` missing or unknown, an unknown key, a service with neither `image` nor `build`, or a value of the wrong type. |
+| `SCHEMA_VALIDATION_ERROR` | `runtime` missing or unknown, an unknown key outside `services`, or a value of the wrong type. |
 | `deploy service '<name>' build context not found` | A `build` context directory does not exist. |
 | `deploy service '<name>' build context must be a subdirectory of the spec that excludes the output` | A `build` context contains the spec or the output directory. |
 | `No 'deploy' block found in the YAML spec.` | `stackform build <spec> deploy` on a spec without `deploy:`. |

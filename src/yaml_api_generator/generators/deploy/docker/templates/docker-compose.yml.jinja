@@ -67,26 +67,14 @@ services:
     restart: unless-stopped
   {% endif %}
 
-  {% for svc_name, svc_config in ctx.extra_services %}
-  {{ svc_name }}:
-{{ svc_config | to_yaml | indent(4, first=True) }}
-  {% endfor %}
+  {% if ctx.extra_services %}
+{{ dict(ctx.extra_services) | to_yaml | indent(2, first=True) }}
+  {% endif %}
 
-{% set extra_volumes = [] %}
-{% for _, svc_config in ctx.extra_services %}
-{% for vol in svc_config.get("volumes", []) %}
-{% if ":" in vol and not vol.split(":")[0].startswith((".", "/")) %}
-{% if extra_volumes.append(vol.split(":")[0]) %}{% endif %}
-{% endif %}
-{% endfor %}
-{% endfor %}
 {% set datastore_volumes = (local_datastores | selectattr("volume") | map(attribute="volume") | list) + (ctx.app_volumes | map(attribute="name") | list) %}
-{% if datastore_volumes or extra_volumes %}
+{% if datastore_volumes %}
 volumes:
   {% for vol in datastore_volumes %}
-  {{ vol }}:
-  {% endfor %}
-  {% for vol in extra_volumes %}
   {{ vol }}:
   {% endfor %}
 {% endif %}

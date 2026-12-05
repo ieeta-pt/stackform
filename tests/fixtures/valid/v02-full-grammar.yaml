@@ -16,7 +16,7 @@ deploy:
       command: ["redis-server", "--save", ""]
       environment: { REDIS_PORT: "6379" }
       ports: ["6379:6379"]
-      volumes: ["cache:/data"]
+      volumes: ["./cache:/data"]
     worker:
       build: { context: ./worker, dockerfile: Dockerfile, args: { MODE: batch } }
       depends_on: { cache: { condition: service_started } }

@@ -312,17 +312,7 @@ or `controllers.<name>.routes.<name>`, and `<pagination>` for
 | `deploy.port` | integer | [deploy](../v0.2/Reference/configuration/deploy.md) |
 | `deploy.runtime` | `docker` \| `systemd` | [deploy](../v0.2/Reference/configuration/deploy.md) |
 | `deploy.services` | map | [deploy](../v0.2/Reference/configuration/deploy.md) |
-| `deploy.services.<name>.image` | string | [deploy](../v0.2/Reference/configuration/deploy.md) |
-| `deploy.services.<name>.build` | string or object | [deploy](../v0.2/Reference/configuration/deploy.md) |
-| `deploy.services.<name>.build.context` | string | [deploy](../v0.2/Reference/configuration/deploy.md) |
-| `deploy.services.<name>.build.dockerfile` | string | [deploy](../v0.2/Reference/configuration/deploy.md) |
-| `deploy.services.<name>.build.args` | map | [deploy](../v0.2/Reference/configuration/deploy.md) |
-| `deploy.services.<name>.ports` | list of integers or strings | [deploy](../v0.2/Reference/configuration/deploy.md) |
-| `deploy.services.<name>.environment` | map or list of strings | [deploy](../v0.2/Reference/configuration/deploy.md) |
-| `deploy.services.<name>.volumes` | list of strings | [deploy](../v0.2/Reference/configuration/deploy.md) |
-| `deploy.services.<name>.depends_on` | list of strings or map | [deploy](../v0.2/Reference/configuration/deploy.md) |
-| `deploy.services.<name>.depends_on.<name>.condition` | `service_started` \| `service_healthy` \| `service_completed_successfully` | [deploy](../v0.2/Reference/configuration/deploy.md) |
-| `deploy.services.<name>.command` | string or list of strings | [deploy](../v0.2/Reference/configuration/deploy.md) |
+| `deploy.services.<name>` | Compose service definition, passed verbatim | [deploy](../v0.2/Reference/configuration/deploy.md) |
 | `deploy.include` | list of strings | [deploy](../v0.2/Reference/configuration/deploy.md) |
 | `deploy.mongo` | object | [deploy](../v0.2/Reference/configuration/deploy.md) |
 | `deploy.mongo.local` | boolean | [deploy](../v0.2/Reference/configuration/deploy.md) |

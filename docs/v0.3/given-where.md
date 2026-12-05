@@ -125,8 +125,8 @@ record, so the same symbol name may be bound differently in two rules without
 collision. An unauthenticated request fetches nothing and is rejected with `401`
 as usual.
 
-These semantics apply equally to `yaml-api run` and to standalone FastAPI, raw
-ASGI and Django REST Framework backends produced by `yaml-api build`. Generated
+These semantics apply equally to `stackform run` and to standalone FastAPI, raw
+ASGI and Django REST Framework backends produced by `stackform build`. Generated
 routes retain the binding's collection and complete predicate, inject or create
 that collection's repository, and perform the lookup before evaluating the rule.
 Generated applications do not import the generator package at runtime.
@@ -164,9 +164,9 @@ the generated MongoDB repository passes `criteria` as the filter. A custom
 development-server repository must implement the abstract method, and a custom
 generated repository must retain the collection-specific operation.
 
-## v0.2 is unchanged
+## In v0.2
 
-The `where` binding form is available only under `version: "0.3"`. A
-`version: "0.2"` document binding (`<collection>` or `<collection> by <param>`)
-keeps its implicit primary-key / `{id}` fetch and existing behavior; the word
-`where` carries no special meaning in v0.2.
+The `where` binding form is v0.3 only. A `version: "0.2"` document binding
+(`<collection>` or `<collection> by <param>`) fetches the record by its primary
+key from the `{id}` path parameter, and the word `where` carries no special
+meaning.

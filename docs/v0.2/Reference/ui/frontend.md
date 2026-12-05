@@ -12,8 +12,8 @@ A frontend is emitted only when the spec has a `ui:` block and you build the
 frontend target:
 
 ```bash
-yaml-api build myapp.yaml frontend   # frontend only
-yaml-api build myapp.yaml all        # backend + frontend + deploy
+stackform build myapp.yaml frontend   # frontend only
+stackform build myapp.yaml all        # backend + frontend + deploy
 ```
 
 ## ui.frontend options
@@ -37,16 +37,16 @@ ui:
     app_name: My App
 ```
 
-If `pack` is missing or blank, `yaml-api build <file> frontend` exits 1 with
+If `pack` is missing or blank, `stackform build <file> frontend` exits 1 with
 `Error: ui.frontend.pack is required.`. If the spec has no `ui:` block at all,
-`yaml-api build <file> frontend` exits 1 with
-`Error: No 'ui' block found in the YAML spec.`. (During `yaml-api build <file> all`
+`stackform build <file> frontend` exits 1 with
+`Error: No 'ui' block found in the YAML spec.`. (During `stackform build <file> all`
 a missing `ui:` block is simply skipped rather than an error.)
 
 ### Output location
 
-- `yaml-api build <file> all -o ./target` writes the frontend to `./target/frontend`.
-- `yaml-api build <file> frontend -o ./web` writes to `./web`.
+- `stackform build <file> all -o ./target` writes the frontend to `./target/frontend`.
+- `stackform build <file> frontend -o ./web` writes to `./web`.
 - Without `-o`, a frontend-only build uses `ui.frontend.output`; if that is
   absent it writes to `./frontend`.
 
@@ -115,11 +115,12 @@ environment variable.
 The `generic` pack scaffolds a complete app shell around your views:
 
 - A sidebar layout with navigation and an always-present Dashboard.
-- A login gate and `useAuth()` hook when `require_auth` is true, including SSO
-  buttons for any external providers bound to an identity entity.
+- A login page and `useAuth()` hook when an auth entity exists, a login gate on
+  every route when `require_auth` is true, and SSO buttons for any external
+  providers bound to an identity entity.
 - Per-entity data hooks and a typed API client under `src/__generated__/`.
 - Pages generated from your [views](views), with actions and routes gated by
-  each repository's CRUD set (see [Operation-gated UI actions](operation-gating)).
+  each repository's CRUD set (see [Operation and role gating](operation-gating)).
 
 The rest of the `ui:` block is documented separately:
 
@@ -127,4 +128,4 @@ The rest of the `ui:` block is documented separately:
 - [Collections](collections) -- flattened, formatted presentation models.
 - [Components](components) -- the `generic` component catalog and custom components.
 - [Views](views) -- pages, routes, the `crud` composite, and `field_roles`.
-- [Operation-gated UI actions](operation-gating) -- how CRUD selection drives the UI.
+- [Operation and role gating](operation-gating) -- how CRUD selection and roles drive the UI.

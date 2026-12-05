@@ -8,12 +8,12 @@ not overlap:
 
 1. **Spec interpolation (build time).** `${VAR}` or `${VAR:-default}` inside any
    string value in the YAML spec is a build-time macro. It is resolved by the parser
-   from the environment when the spec is loaded -- for both `yaml-api build` and
-   `yaml-api run` -- and the resolved value is baked into the output. Most fields are
+   from the environment when the spec is loaded -- for both `stackform build` and
+   `stackform run` -- and the resolved value is baked into the output. Most fields are
    baked this way, with one exception: a provider's `client_secret` is never baked as
    a code literal. The generator routes it to a per-provider runtime setting
    (`<PROVIDER>_CLIENT_SECRET`) instead (see the **Secrets** note below).
-2. **Runtime variables.** The generated backend, the `yaml-api run` dev server, and
+2. **Runtime variables.** The generated backend, the `stackform run` dev server, and
    a generated Docker deploy read a fixed set of variables (listed under
    [Runtime variables](#runtime-variables)) directly from the process environment at
    run time. These are read by the generated *code*, not by spec interpolation, and
@@ -29,8 +29,7 @@ not overlap:
 > `settings.<PROVIDER>_CLIENT_SECRET.get_secret_value()`. The literal secret must
 > never live in the spec: write only a placeholder there (or omit the field) and
 > provide the real value through the runtime environment. The same applies to
-> `JWT_SECRET`. Earlier prerelease builds baked `client_secret` into the output as a
-> literal; that no longer happens.
+> `JWT_SECRET`.
 
 ## Spec Interpolation
 
@@ -112,7 +111,7 @@ api:
 These variables are read directly from the process environment by the running code,
 not via spec interpolation. They are grouped by who reads them.
 
-### Generated backend (`yaml-api build`, fastapi/raw targets)
+### Generated backend (`stackform build`, fastapi/raw targets)
 
 | Variable | Default | Description |
 |----------|---------|-------------|
@@ -120,7 +119,11 @@ not via spec interpolation. They are grouped by who reads them.
 | `MONGO_DB` | `yaml_api` | MongoDB database name. |
 | `JWT_SECRET` | *(generated)* | HMAC key for JWT signing (HS256), a `SecretStr` setting. The generated backend bundle ships a `.env` with a real value (`secrets.token_urlsafe`), so a fresh bundle runs without manual setup; override it for production. |
 | `<PROVIDER>_CLIENT_SECRET` | *(none)* | OAuth2 client secret for each confidential OIDC provider (e.g. `KEYCLOAK_CLIENT_SECRET` for a provider named `keycloak`), a `SecretStr` setting read at run time via `settings.<PROVIDER>_CLIENT_SECRET.get_secret_value()`. Emitted only when the provider declares a `client_secret`. |
-| `JWT_EXPIRATION_HOURS` | `24` | JWT token lifetime in hours. |
+| `JWT_EXPIRATION_HOURS` | `24` | JWT token lifetime in hours, when [`session.ttl`](./session.md#ttl) is unset and refresh is off. |
+| `JWT_ACCESS_TTL_SECONDS` | `session.ttl` (or `900` with refresh) | Access-token lifetime in seconds; present when `session.ttl` is set or `session.refresh` is on. |
+| `JWT_REFRESH_TTL_SECONDS` | `2592000` | Refresh-token lifetime in seconds; present when `session.refresh` is on. |
+| `JWT_PRIVATE_KEY` | *(generated)* | PEM RSA private key that replaces `JWT_SECRET` when `session.algorithm` is `RS256`. |
+| `JWT_RETIRED_PUBLIC_KEY` | `""` | PEM RSA public key of a previous signing key whose tokens stay valid during rotation (`RS256`). |
 | `PASSWORD_HASH_ROUNDS` | `390000` | PBKDF2-HMAC-SHA256 iteration count for password hashing. |
 | `FRONTEND_URL` | `""` | Base URL the OIDC callback redirects to (`{FRONTEND_URL}/auth/callback?code=...`). Falls back to the request base URL when unset. |
 | `HOST` | `127.0.0.1` | Host the generated `app.py` binds to when run directly. |
@@ -136,9 +139,9 @@ with a unique generated value (see [Generated `.env` /
 manual setup -- but that value is meant for development. Set a strong random value
 (for example `openssl rand -hex 32`) for any non-development deployment. A generated
 Docker deploy never bakes a secret into the bundle; it generates one at deploy time
-(see [Docker deploy](#docker-deploy-yaml-api-build--deploy)).
+(see [Docker deploy](#docker-deploy-stackform-build--deploy)).
 
-### `yaml-api run` dev server
+### `stackform run` dev server
 
 | Variable | Default | Description |
 |----------|---------|-------------|
@@ -157,10 +160,10 @@ come from the `--host` / `-p` flags, not from `HOST` / `PORT`.
 YAML_API_MONGO_URI=mongodb://localhost:27017 \
 YAML_API_MONGO_DB=myapp \
 JWT_SECRET=$(openssl rand -hex 32) \
-yaml-api run myapp.yaml --host 0.0.0.0 -p 8000
+stackform run myapp.yaml --host 0.0.0.0 -p 8000
 ```
 
-### Docker deploy (`yaml-api build ... deploy`)
+### Docker deploy (`stackform build ... deploy`)
 
 The generated `docker-compose.yml` exposes these for `docker compose`:
 
@@ -191,7 +194,7 @@ template task then renders the remote `/opt/<name>/.env` (mode `0600`) from thos
 values, and `docker compose` reads it via `env_file`. The `.secrets/` directory and
 the remote `.env` are the only places the plaintext secret ever exists.
 
-This currently covers the framework secrets the generated code reads (`JWT_SECRET`
+This covers the framework secrets the generated code reads (`JWT_SECRET`
 and each confidential provider's `<PROVIDER>_CLIENT_SECRET`). Any additional runtime
 variables your backend needs are declared explicitly in the spec's `deploy.env_vars`
 list and emitted with an empty default for you to fill.
@@ -200,7 +203,7 @@ list and emitted with an empty default for you to fill.
 
 ### Backend bundle
 
-A plain backend build (`yaml-api build`, fastapi target) -- with or without a
+A plain backend build (`stackform build`, fastapi target) -- with or without a
 `deploy:` block -- writes both files next to the backend:
 
 - `.env` lists every runtime setting with real values: secret-typed settings

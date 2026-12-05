@@ -13,6 +13,7 @@ from .server_context import (
     RuntimeAccessRule,
     RuntimeAppConfig,
     RuntimeAuthConfig,
+    RuntimeBulkRouteDescriptor,
     RuntimeCollectionDescriptor,
     RuntimeContext,
     RuntimeFileRouteDescriptor,
@@ -55,6 +56,7 @@ def build_runtime_context(document: IRDocument) -> RuntimeContext:
         spec_version=document.version,
         session=session,
         file_routes=_build_file_routes(document),
+        bulk_routes=_build_bulk_routes(document),
     )
 
 
@@ -109,11 +111,6 @@ def _build_routes(document: IRDocument) -> list[RuntimeRouteDescriptor]:
     return routes
 
 
-def _base_path(document: IRDocument) -> str:
-    base_path = document.api.basePath
-    return f"{base_path}/{document.api.version}" if document.api.version else base_path
-
-
 def _password_login_routes(
     document: IRDocument, routes: list[RuntimeRouteDescriptor]
 ) -> list[RuntimeRouteDescriptor]:
@@ -123,7 +120,7 @@ def _password_login_routes(
     return [
         RuntimeRouteDescriptor(
             method="POST",
-            path=f"{_base_path(document)}/{name}/login",
+            path=f"{document.api.prefix}/{name}/login",
             operation="login",
             collection=name,
             is_public=True,
@@ -189,6 +186,19 @@ def _build_file_routes(document: IRDocument) -> tuple[RuntimeFileRouteDescriptor
     )
 
 
+def _build_bulk_routes(document: IRDocument) -> tuple[RuntimeBulkRouteDescriptor, ...]:
+    return tuple(
+        RuntimeBulkRouteDescriptor(
+            path=route.path,
+            envelope_name=route.envelope_name,
+            fields=route.fields,
+            max=route.max,
+            source=_runtime_route(route.source, document),
+        )
+        for route in document.bulk_routes
+    )
+
+
 def _refresh_routes(
     document: IRDocument, routes: list[RuntimeRouteDescriptor]
 ) -> list[RuntimeRouteDescriptor]:
@@ -197,7 +207,7 @@ def _refresh_routes(
     return [
         RuntimeRouteDescriptor(
             method="POST",
-            path=f"{login_bases.get(name, f'{_base_path(document)}/{name}')}/refresh",
+            path=f"{login_bases.get(name, f'{document.api.prefix}/{name}')}/refresh",
             operation="refresh",
             collection=name,
             is_public=True,

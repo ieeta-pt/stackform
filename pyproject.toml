@@ -81,4 +81,5 @@ dev = [
     "hypothesis>=6.170.15",
     "pytest>=9.0.3",
     "pytest-asyncio>=1.3.0",
+    "restmcp @ git+https://github.com/ieeta-pt/stackform@e8042dfce0a7981c7360cd24594ea50447c04603#subdirectory=restmcp",
 ]

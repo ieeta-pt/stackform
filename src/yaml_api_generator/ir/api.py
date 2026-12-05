@@ -29,6 +29,7 @@ from urllib.parse import urlparse
 from .when import WhenExpr
 from ..constants import CRUD_OPERATIONS
 from ..runtime.lifecycle import Lifecycle
+from ..utils.strings import to_pascal_case
 
 _PATH_PARAM = re.compile(r"\{(\w+)\}")
 
@@ -165,6 +166,13 @@ class IROperation:
     query: dict | None = None
     handler: str | None = None
 
+    _LISTING_COMMANDS: ClassVar[frozenset[str]] = frozenset({"find", "aggregate"})
+
+    @property
+    def lists(self) -> bool:
+        """Whether the operation runs a query answering with every row it matches."""
+        return self.handler is None and (self.query or {}).get("command") in self._LISTING_COMMANDS
+
 
 @dataclass(frozen=True)
 class IRRepository:
@@ -198,6 +206,7 @@ class IRCors:
 
 DEFAULT_FILE_MAX_SIZE = 10 * 1024 ** 2
 DEFAULT_MAX_FILES = 10
+DEFAULT_BULK_MAX = 200
 
 
 @dataclass(frozen=True)
@@ -216,6 +225,11 @@ class IRApi:
     files: IRFileLimits | None = None
     max_files: int | None = None
     security_headers: bool = True
+
+    @property
+    def prefix(self) -> str:
+        """The path every route of the API starts with."""
+        return f"{self.basePath}/{self.version}" if self.version else self.basePath
 
 
 @dataclass(frozen=True)
@@ -490,10 +504,17 @@ class IRRoute:
     record_param: str | None = None
     # Path parameters naming fields of the collection: the route reaches only rows holding their values.
     scope: tuple[str, ...] = ()
+    # The controller declaring the route; None for a v0.1 collection route.
+    controller: str | None = None
 
     @property
     def path_params(self) -> list[str]:
         return _PATH_PARAM.findall(self.path)
+
+    @property
+    def collection_path(self) -> str:
+        """The path without a trailing record parameter."""
+        return self.path.removesuffix(f"/{{{self.record_param}}}") if self.record_param else self.path
 
     @property
     def admits_anonymous(self) -> bool:
@@ -533,6 +554,60 @@ class IRFileRoute:
     item: bool
     # The get route (download) or update route (replace/remove) whose access applies.
     source: IRRoute
+
+
+@dataclass(frozen=True)
+class IRBulkRoute:
+    path: str
+    # Patch keys an update may set; empty leaves the patch to the source route's validation.
+    fields: tuple[str, ...]
+    max: int
+    # The create, update or delete route run once per item, whose access applies.
+    source: IRRoute
+    method: ClassVar[str] = "POST"
+
+    @property
+    def operation(self) -> str:
+        return self.source.operation
+
+    @property
+    def envelope_name(self) -> str:
+        return f"Bulk{self.operation.capitalize()}{to_pascal_case(self.source.collection)}"
+
+
+@dataclass(frozen=True)
+class IRMcpTool:
+    controller: str
+    # Snake-case stem of the tool names: list_<name>, get_<name>, bulk_<op>_<name>.
+    name: str
+    description: str
+    list_route: IRRoute | None
+    get_route: IRRoute | None
+    # List routes of other controllers tried in order after the list route answers 403.
+    fallbacks: tuple[IRRoute, ...] = ()
+    # Fields stripped from every returned record.
+    omit: frozenset[str] = frozenset()
+    bulk: tuple[IRBulkRoute, ...] = ()
+
+
+@dataclass(frozen=True)
+class IRMcp:
+    name: str
+    resource: str
+    scope: str
+    client: str
+    audience: str
+    instructions: str = ""
+    port: int = 8000
+    # Compile-time ceiling for bulk tools; the runtime must also allow writes.
+    writes: bool = False
+    # Vendored package exporting extra resources and tools; it ships with the MCP server only.
+    extend: IRVendoredImport | None = None
+    tools: tuple[IRMcpTool, ...] = ()
+
+    @property
+    def vendored_imports(self) -> tuple[IRVendoredImport, ...]:
+        return (self.extend,) if self.extend else ()
 
 
 @dataclass(frozen=True)
@@ -669,6 +744,8 @@ class IRDocument:
     file_stores: dict[str, IRFileStore] = field(default_factory=dict)
     default_file_store: str | None = None
     file_routes: tuple[IRFileRoute, ...] = ()
+    bulk_routes: tuple[IRBulkRoute, ...] = ()
+    mcp: IRMcp | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

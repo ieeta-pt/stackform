@@ -18,13 +18,6 @@ WRITE_OPERATIONS = ("create", "update", "replace")
 _REQUEST_PARTS = frozenset({"body", "query", "header", "cookie"})
 
 
-def _base_prefix(document: IRDocument) -> str:
-    prefix = document.api.basePath
-    if document.api.version:
-        prefix = f"{prefix}/{document.api.version}"
-    return prefix
-
-
 def _request_descriptors(rule) -> list[RequestSymbolDescriptor]:
     return [
         RequestSymbolDescriptor(name=name, part=binding.part, type_name=binding.type_name)
@@ -75,7 +68,7 @@ class RouteBuilder:
         dtos: dict[str, IRDto],
     ) -> list[RouteDescriptor]:
         routes: list[RouteDescriptor] = []
-        prefix = _base_prefix(document)
+        prefix = document.api.prefix
 
         for ir_route in document.routes:
             needs_auth = not ir_route.is_public

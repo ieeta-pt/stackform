@@ -17,6 +17,7 @@ Spec version 0.3 builds on [v0.2](/docs/v0.2). A spec opts in with
 
 - [Grammar reference](/docs/v0.3/grammar-reference) — every spec key and the complete rule grammar
 - [Access-rule `bind:`](/docs/v0.3/controller-bind) — supplying trusted service inputs from a rule
+- [Access-rule `role:`](/docs/v0.3/access-role) — requiring a role alongside conditions and binds
 - [The `where` binding form](/docs/v0.3/given-where) — deriving repository filters from the principal
 - [Explainable access denials](/docs/v0.3/access-reason) — a safe, rule-specific reason in a 403
 
@@ -24,6 +25,8 @@ Spec version 0.3 builds on [v0.2](/docs/v0.2). A spec opts in with
 
 - [Service `input:` and `with:` forwarding](/docs/v0.3/service-input) — declaring and mapping service inputs
 - [Pagination](/docs/v0.3/pagination) — paged list responses
+- [Bulk routes](/docs/v0.3/bulk) — one request running a create, update or delete route per item, with a dry run
+- [MCP server](/docs/v0.3/mcp) — exposing readable controllers and bulk routes as MCP tools
 - [Freely-named single-record tokens](/docs/v0.3/free-slug-fetch) — fetching one record by an arbitrary field
 - [Unique violations and `409 Conflict`](/docs/v0.3/conflict-status) — mapping unique constraints to a status
 - [MongoDB migrations](/docs/v0.3/mongo-migrations) — revision ledger, autogeneration, and baseline stamping

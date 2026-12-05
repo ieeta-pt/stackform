@@ -1,0 +1,25 @@
+{% if bulk %}
+from typing import Any
+
+from fastapi.encoders import jsonable_encoder
+from pydantic import ValidationError as PayloadError
+{% endif %}
+from conflicts import ConflictError
+from dependencies.outcomes import Outcome
+from services.exceptions import NotFoundError, ValidationError
+
+ERROR_OUTCOMES: dict[type[Exception], Outcome] = {
+    NotFoundError: Outcome(404, lambda _: "Resource not found"),
+    ValidationError: Outcome(422, lambda error: error.message),
+    ConflictError: Outcome(409),
+}
+{% if bulk %}
+
+
+def _body_errors(error: PayloadError) -> list[dict[str, Any]]:
+    """What FastAPI answers when the same payload fails as a request body."""
+    return jsonable_encoder([{**detail, "loc": ("body", *detail["loc"])} for detail in error.errors(include_url=False)])
+
+
+BULK_OUTCOMES: dict[type[Exception], Outcome] = {**ERROR_OUTCOMES, PayloadError: Outcome(422, _body_errors)}
+{% endif %}

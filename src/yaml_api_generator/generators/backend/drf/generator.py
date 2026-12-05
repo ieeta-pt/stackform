@@ -5,7 +5,8 @@ from jinja2 import Environment
 from yaml_api_generator.generators.backend.compile_context import CompileContext, IdentityCollectionDescriptor
 from yaml_api_generator.parsers.transformers.provider_validation import reject_external_login
 from yaml_api_generator.utils.strings import to_pascal_case
-from ..base import RenderConfig, SingleFileRenderConfig, template_environment
+from yaml_api_generator.generators.templating import template_environment
+from ..base import RenderConfig, SingleFileRenderConfig
 from ..shared_layers import SharedLayersGenerator
 from ..utils import (
     find_identity,
@@ -15,6 +16,7 @@ from ..utils import (
     write_runtime_modules,
 )
 from ..validation import (
+    reject_bulk_routes,
     reject_cookie_delivery,
     reject_file_fields,
     reject_idp_trust,
@@ -42,6 +44,7 @@ class DRFGenerator(SharedLayersGenerator):
         reject_cookie_delivery(context, "drf")
         reject_external_login(context.auth.providers, "drf")
         reject_file_fields(context, "drf")
+        reject_bulk_routes(context, "drf")
         reject_idp_trust(context, "drf")
         reject_session_refresh(context, "drf")
         reject_unsigned_session_algorithm(context)

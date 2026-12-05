@@ -3,13 +3,14 @@
 from pathlib import Path
 
 from yaml_api_generator.generators.frontend.generator import generate_frontend
+from yaml_api_generator.generators.mcp.generator import generate_mcp
 from yaml_api_generator.parsers.yaml_parser import load_and_generate_ir
 from yaml_api_generator.generators.backend.context_builder import build_context
 from yaml_api_generator.generators.backend.base import CodeGenerator
 from yaml_api_generator.generators.backend.fastapi import FastAPIGenerator
 from yaml_api_generator.generators.backend.drf import DRFGenerator
 from yaml_api_generator.generators.backend.raw import RawASGIGenerator
-from yaml_api_generator.generators.backend.vendoring import clear_vendored, vendor_packages
+from yaml_api_generator.generators.vendoring import clear_vendored, vendor_packages
 from yaml_api_generator.server.common.loader import SchemaManagement
 
 
@@ -40,7 +41,7 @@ def compile_project(
     """
     Compile YAML specification to full-stack project.
 
-    Generates backend API code and optionally frontend UI code.
+    Generates backend API code, and frontend UI code and an MCP server when the spec declares them.
 
     Args:
         yaml_file: Path to YAML specification
@@ -60,6 +61,9 @@ def compile_project(
     clear_vendored(result.ir.vendored_imports, backend)
     generator_cls().generate(context, backend)
     vendor_packages(result.ir.vendored_imports, backend)
+
+    if result.ir.mcp is not None:
+        generate_mcp(result.ir, out / "mcp")
 
     if result.ui_block is not None:
         from yaml_api_generator.parsers.ui_parser import build_generator_context

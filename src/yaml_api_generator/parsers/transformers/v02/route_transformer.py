@@ -14,6 +14,7 @@ from yaml_api_generator.ir import (
     IRServiceBase,
 )
 from yaml_api_generator.constants import CRUD_OPERATIONS
+from yaml_api_generator.parsers.transformers.path_validation import api_prefix
 from yaml_api_generator.parsers.yaml_parser import ConfigError, ConfigErrors
 
 from .access_transformer import AccessTransformer
@@ -183,10 +184,7 @@ class RouteTransformer:
             ConfigErrors: If access rule parsing fails, a route reaches no
                 operation, or a route paginates anything but a repository list
         """
-        base_path = api_data.get("basePath", "/api")
-        version = api_data.get("version", "")
-        if version:
-            base_path = f"{base_path}/{version}"
+        base_path = api_prefix(api_data)
 
         routes: list[IRRoute] = []
         all_errors: list[ConfigError] = []
@@ -250,6 +248,7 @@ class RouteTransformer:
                         access_rules=access_rules,
                         handler=handler,
                         pagination=pagination,
+                        controller=ctrl_name,
                     )
                 )
 

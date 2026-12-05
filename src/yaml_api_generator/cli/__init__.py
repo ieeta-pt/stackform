@@ -12,7 +12,7 @@ def cli():
 
 @cli.command()
 @click.argument("yaml_file", type=click.Path(exists=True))
-@click.argument("what", default="all", type=click.Choice(["all", "backend", "frontend", "deploy"]))
+@click.argument("what", default="all", type=click.Choice(["all", "backend", "frontend", "deploy", "mcp"]))
 @click.option("-s", "--schema", "schema_file", type=click.Path(exists=True), help="JSON schema file")
 @click.option(
     "-o", "--output", "output_dir",
@@ -21,7 +21,7 @@ def cli():
 @click.option("-t", "--target", default="fastapi", help="Backend target: fastapi, drf, raw")
 @click.option("--json", "output_json", is_flag=True, help="Output errors in JSON")
 def build(yaml_file: str, what: str, schema_file: str | None, output_dir: str | None, target: str, output_json: bool):
-    """Build backend, frontend, deploy, or all."""
+    """Build backend, frontend, deploy, mcp, or all."""
     from pathlib import Path
     from .compiler import backend_generator, compile_project
     from ..parsers.yaml_parser import ConfigErrors, load_and_generate_ir
@@ -29,6 +29,7 @@ def build(yaml_file: str, what: str, schema_file: str | None, output_dir: str | 
     from ..generators.frontend.packs.loader import load_pack
     from ..parsers.ui_parser import build_generator_context
     from ..generators.deploy.generate import generate_deploy
+    from ..generators.mcp.generator import generate_mcp
 
     try:
         result = load_and_generate_ir(yaml_file, schema_file)
@@ -45,6 +46,11 @@ def build(yaml_file: str, what: str, schema_file: str | None, output_dir: str | 
                 target=target,
             )
             click.echo(f"Backend generated in {artifact_output}")
+
+        if what == "mcp":
+            generate_mcp(result.ir, Path(artifact_output) / "mcp")
+        if what in ("all", "backend", "mcp") and result.ir.mcp is not None:
+            click.echo(f"MCP server generated in {artifact_output}/mcp")
 
         if what in ("all", "frontend"):
             if result.ui_block is None:

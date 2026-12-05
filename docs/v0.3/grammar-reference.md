@@ -217,6 +217,11 @@ or `controllers.<name>.routes.<name>`, and `<pagination>` for
 | `controllers.<name>.routes.<name>.service` | string, without controller `service` only | [controllers](../v0.2/Reference/controllers/overview.md) |
 | `controllers.<name>.routes.<name>.method` | `GET` \| `POST` \| `PUT` \| `PATCH` \| `DELETE`, without controller `service` only | [controllers](../v0.2/Reference/controllers/overview.md) |
 | `controllers.<name>.routes.<name>.path` | string, without controller `service` only | [controllers](../v0.2/Reference/controllers/overview.md) |
+| `controllers.<name>.mcp` | `false` or object | [MCP server](mcp.md#controller-hints) |
+| `controllers.<name>.mcp.description` | string | [MCP server](mcp.md#controller-hints) |
+| `controllers.<name>.mcp.omit` | list of strings | [MCP server](mcp.md#controller-hints) |
+| `controllers.<name>.mcp.fallback` | list of strings | [MCP server](mcp.md#controller-hints) |
+| `controllers.<name>.mcp.name` | `^[a-z][a-z0-9_]*$` | [MCP server](mcp.md#controller-hints) |
 | `<access>.access` | [access value](#access-values) | [Access values](#access-values) |
 | `<access>.access[].given` | map of [bindings](#given-bindings) | [`given:` bindings](#given-bindings) |
 | `<access>.access[].when` | string or list of strings | [When expressions](../v0.2/Reference/when-expressions/overview.md) |
@@ -332,6 +337,21 @@ or `controllers.<name>.routes.<name>`, and `<pagination>` for
 | `deploy.systemd.user` | string | [deploy](../v0.2/Reference/configuration/deploy.md) |
 | `deploy.systemd.restart` | string | [deploy](../v0.2/Reference/configuration/deploy.md) |
 
+### MCP
+
+| Key | Type | Reference |
+| --- | --- | --- |
+| `mcp` | object | [MCP server](mcp.md) |
+| `mcp.name` | `^[a-z][a-z0-9_]*$` | [MCP server](mcp.md) |
+| `mcp.instructions` | string | [MCP server](mcp.md) |
+| `mcp.resource` | `http(s)` URL | [MCP server](mcp.md) |
+| `mcp.scope` | string | [MCP server](mcp.md) |
+| `mcp.client` | string | [MCP server](mcp.md) |
+| `mcp.audience` | string | [MCP server](mcp.md) |
+| `mcp.port` | integer | [MCP server](mcp.md) |
+| `mcp.writes` | boolean | [MCP server](mcp.md) |
+| `mcp.extend` | string | [MCP server](mcp.md) |
+
 ## Access values
 
 `access:` may be declared on a controller as the default for its routes or on an
@@ -383,6 +403,7 @@ access:
 AccessRule ::= {
   given?: GivenBindings,
   when?: WhenExpression | [WhenExpression, ...],
+  role?: String,
   then?: "allow" | "deny",
   reason?: String,
   bind?: SymbolBinding
@@ -396,9 +417,8 @@ returns 403. When no rule matches, an anonymous caller gets 401 and a signed-in
 one gets 403. A non-public route answers 401 to a request whose token or
 password does not authenticate.
 
-To require a role together with a condition, keep the role in an `enum` field
-of the identity record named by `entities.<entity>.auth.roles` and test it in
-`when:`, for example `principal.record.role in ['editor', 'admin']`.
+`role:` requires the principal bound in `given:` to hold that role, so a role
+composes with `when:` and `bind:`. See [Access-rule `role:`](access-role.md).
 
 `reason:` supplies the safe 403 detail; see
 [Explainable access denials](access-reason.md). To fix the value of
@@ -652,6 +672,7 @@ fields hold upload metadata, so they cannot be compared in `when:` or `where`.
 | `ACCESS_UNKNOWN_ENTITY` | An identity or scoped-role form names an undeclared auth entity. |
 | `ACCESS_NO_AUTH_ENTITY` | A bare role is used without any auth entity. |
 | `ACCESS_AMBIGUOUS_ROLE` | A bare role is used with multiple auth entities. |
+| `ACCESS_ROLE_WITHOUT_IDENTITY` | A rule declares `role:` but its `given:` binds no identity. |
 | `ACCESS_RULE_INVALID` | An access list/rule has an invalid shape or unsafe combination. |
 | `WHEN_EXPR_INVALID` | A `when:` expression is empty or has trailing tokens. |
 | `WHEN_OPERAND_MISSING` | An operator has no following operand. |

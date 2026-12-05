@@ -11,7 +11,8 @@ from yaml_api_generator.generators.backend.builders.settings_builder import buil
 from yaml_api_generator.ir import SECRET_FIELD
 from yaml_api_generator.parsers.transformers.provider_validation import reject_external_login
 from yaml_api_generator.utils.strings import to_pascal_case
-from ..base import SingleFileRenderConfig, template_environment
+from yaml_api_generator.generators.templating import template_environment
+from ..base import SingleFileRenderConfig
 from ..shared_layers import SharedLayersGenerator
 from ..utils import (
     find_identity,
@@ -22,6 +23,7 @@ from ..utils import (
     write_runtime_modules,
 )
 from ..validation import (
+    reject_bulk_routes,
     reject_cookie_delivery,
     reject_file_fields,
     reject_idp_trust,
@@ -50,6 +52,7 @@ class RawASGIGenerator(SharedLayersGenerator):
         reject_cookie_delivery(context, "raw")
         reject_external_login(context.auth.providers, "raw")
         reject_file_fields(context, "raw")
+        reject_bulk_routes(context, "raw")
         reject_idp_trust(context, "raw")
         reject_session_refresh(context, "raw")
         reject_unsigned_session_algorithm(context)

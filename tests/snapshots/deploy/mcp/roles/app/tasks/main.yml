@@ -1,0 +1,29 @@
+- name: Create app directory
+  file:
+    path: /opt/trustrisk
+    state: directory
+    mode: '0755'
+
+- name: Copy app files
+  synchronize:
+    src: "{{ playbook_dir }}/"
+    dest: /opt/trustrisk/
+    delete: true
+    rsync_opts:
+      - "--exclude=roles"
+      - "--exclude=playbook.yml"
+      - "--exclude=inventory.yml"
+
+
+- name: Render mcp.env on remote
+  template:
+    src: mcp.env.j2
+    dest: /opt/trustrisk/mcp.env
+    mode: '0600'
+
+- name: Start app
+  community.docker.docker_compose_v2:
+    project_src: /opt/trustrisk
+    state: present
+    pull: never
+    build: always

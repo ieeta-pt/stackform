@@ -27,6 +27,7 @@ Spec version 0.3 builds on [v0.2](/docs/v0.2). A spec opts in with
 - [Pagination](/docs/v0.3/pagination) — paged list responses
 - [Bulk routes](/docs/v0.3/bulk) — one request running a create, update or delete route per item, with a dry run
 - [MCP server](/docs/v0.3/mcp) — exposing readable controllers and bulk routes as MCP tools
+- [Deploy bundle](/docs/v0.3/deploy) — running the MCP server as a compose service next to the backend
 - [Freely-named single-record tokens](/docs/v0.3/free-slug-fetch) — fetching one record by an arbitrary field
 - [Unique violations and `409 Conflict`](/docs/v0.3/conflict-status) — mapping unique constraints to a status
 - [MongoDB migrations](/docs/v0.3/mongo-migrations) — revision ledger, autogeneration, and baseline stamping

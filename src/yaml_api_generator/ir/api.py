@@ -556,6 +556,15 @@ class IRMcp:
     def vendored_imports(self) -> tuple[IRVendoredImport, ...]:
         return (self.extend,) if self.extend else ()
 
+    @property
+    def package(self) -> str:
+        return f"{self.name}_mcp"
+
+    @property
+    def env_prefix(self) -> str:
+        """Prefix of the environment variables overriding the server settings."""
+        return f"{self.package.upper()}_"
+
 
 @dataclass(frozen=True)
 class IRRolesConfig:

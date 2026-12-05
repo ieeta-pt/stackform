@@ -2,7 +2,6 @@
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tomllib
@@ -13,14 +12,13 @@ import yaml
 from click.testing import CliRunner
 
 from tests.conftest import FIXTURES_DIR, VALID_DIR
+from tests.unit.support.snapshots import SNAPSHOTS, assert_matches_snapshot, tree
 from yaml_api_generator.cli import cli
 from yaml_api_generator.generators.mcp.constants import RESTMCP_REQUIREMENT
 from yaml_api_generator.generators.mcp.generator import generate_mcp
 from yaml_api_generator.parsers.yaml_parser import generate_ir
 
 SPEC = FIXTURES_DIR / "mcp" / "trustrisk.yaml"
-SNAPSHOTS = Path(__file__).parents[1] / "snapshots" / "mcp"
-UPDATE_SNAPSHOTS = "STACKFORM_UPDATE_SNAPSHOTS"
 READ_TOOLS = {
     "list_organizations",
     "get_organizations",
@@ -91,28 +89,15 @@ def _run(output: Path, script: str, env: dict[str, str]):
     return json.loads(ran.stdout)
 
 
-def _tree(root: Path) -> dict[str, str]:
-    return {
-        path.relative_to(root).as_posix(): path.read_text()
-        for path in sorted(root.rglob("*"))
-        if path.is_file() and "__pycache__" not in path.parts
-    }
-
-
 @pytest.mark.parametrize("case", CASES)
 def test_output_matches_the_snapshot(case, tmp_path):
-    output = _build(case, tmp_path / "mcp")
-    snapshot = SNAPSHOTS / case
-    if os.environ.get(UPDATE_SNAPSHOTS):
-        shutil.copytree(output, snapshot, dirs_exist_ok=True)
-
-    assert _tree(output) == _tree(snapshot)
+    assert_matches_snapshot(_build(case, tmp_path / "mcp"), SNAPSHOTS / "mcp" / case)
 
 
 def test_rebuilding_into_the_same_directory_is_stable(tmp_path):
-    first = _tree(_build("extended", tmp_path / "mcp"))
+    first = tree(_build("extended", tmp_path / "mcp"))
 
-    assert _tree(_build("extended", tmp_path / "mcp")) == first
+    assert tree(_build("extended", tmp_path / "mcp")) == first
 
 
 @pytest.mark.parametrize("case", CASES)

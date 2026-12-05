@@ -1,0 +1,26 @@
+services:
+  app:
+    build: ./backend
+    environment:
+      - MONGO_URI=${MONGO_URI:-mongodb://mongodb:27017}
+      - MONGO_DB=${MONGO_DB:-trustrisk}
+      - PORT=${PORT:-8000}
+      - FRONTEND_URL=${FRONTEND_URL:-http://localhost}
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    env_file:
+      - .env
+    restart: unless-stopped
+    depends_on:
+      - mongodb
+
+  mongodb:
+    image: mongo:8
+    volumes:
+      - mongodb_data:/data/db
+    restart: unless-stopped
+
+
+
+volumes:
+  mongodb_data:

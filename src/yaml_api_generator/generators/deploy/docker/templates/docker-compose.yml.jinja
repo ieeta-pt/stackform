@@ -67,6 +67,18 @@ services:
     restart: unless-stopped
   {% endif %}
 
+  {% if ctx.mcp %}
+  mcp:
+    build: ./mcp
+    env_file:
+      - mcp.env
+    ports:
+      - "${MCP_PORT:-{{ ctx.mcp.server.port }}}:{{ ctx.mcp.server.port }}"
+    depends_on:
+      - app
+    restart: unless-stopped
+
+  {% endif %}
   {% for svc_name, svc_config in ctx.extra_services %}
   {{ svc_name }}:
 {{ svc_config | to_yaml | indent(4, first=True) }}

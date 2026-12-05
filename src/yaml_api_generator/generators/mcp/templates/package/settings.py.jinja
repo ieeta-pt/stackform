@@ -2,7 +2,7 @@ from pydantic import AnyHttpUrl
 from restmcp import McpSettings
 
 
-class Settings(McpSettings, env_prefix={{ (package | upper ~ "_") | py_constructor }}, validate_default=True):
+class Settings(McpSettings, env_prefix={{ mcp.env_prefix | py_constructor }}, validate_default=True):
 {% for field, url in {"api_url": mcp.api, "resource_url": mcp.resource, "issuer_url": mcp.issuer}.items() if url %}
     {{ field }}: AnyHttpUrl = {{ url | py_constructor }}
 {% endfor %}

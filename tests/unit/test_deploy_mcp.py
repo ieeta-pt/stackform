@@ -60,7 +60,7 @@ def test_mcp_service_reads_only_its_own_env_file(tmp_path):
     assert _compose(_bundle("mcp", tmp_path))["services"]["mcp"] == {
         "build": "./mcp",
         "env_file": [MCP_ENV],
-        "ports": ["${MCP_PORT:-8002}:8002"],
+        "ports": ["${BIND_ADDRESS:-0.0.0.0}:${MCP_PORT:-8002}:8002"],
         "depends_on": ["app"],
         "restart": "unless-stopped",
     }

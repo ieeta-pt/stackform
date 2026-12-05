@@ -32,7 +32,7 @@ mcp:
   env_file:
     - mcp.env
   ports:
-    - "${MCP_PORT:-8001}:8001"
+    - "${BIND_ADDRESS:-0.0.0.0}:${MCP_PORT:-8001}:8001"
   depends_on:
     - app
   restart: unless-stopped
@@ -40,7 +40,8 @@ mcp:
 
 The service reads its settings from `mcp.env` alone, and `app` keeps reading
 `.env`: neither service receives the other's secrets. `MCP_PORT` moves the
-published port, as `APP_PORT` does for `app`.
+published port, as `APP_PORT` does for `app`, and `BIND_ADDRESS` limits it to
+one host interface, such as a reverse proxy's network gateway.
 
 ## `mcp.env`
 

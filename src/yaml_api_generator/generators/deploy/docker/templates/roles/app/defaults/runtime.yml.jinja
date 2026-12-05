@@ -12,3 +12,4 @@ image_tag: latest
 image_archive: "{{ '{{' }} playbook_dir {{ '}}' }}/images.tar.zst"
 {% endif %}
 app_frontend_env: {{ (ctx.frontend.env if ctx.frontend else ()) | list | tojson }}
+app_mcp: {{ (ctx.mcp is not none) | tojson }}

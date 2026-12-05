@@ -2,7 +2,7 @@ import shlex
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ...ir import IRDeployEnvironment, IRDeployFrontend, IRDeployProcess
+from ...ir import IRDeployEnvironment, IRDeployFrontend, IRDeployProcess, IRMcp
 from ...ir.api import FRONTEND_SERVICE, GENERATED_ASGI_PROCESS
 
 
@@ -70,6 +70,41 @@ GENERATED_FRONTEND = DeployFrontend(env=("VITE_API_BASE_URL",))
 
 IMPLICIT_ENVIRONMENT = IRDeployEnvironment(name="default")
 
+MCP_SERVICE = "mcp"
+
+
+@dataclass(frozen=True)
+class DeployMcp:
+    """The spec's MCP server as a compose service reading its own env file, apart from the backend's."""
+
+    server: IRMcp
+    api_url: str
+
+    def _env(self, setting: str) -> str:
+        return f"{self.server.env_prefix}{setting}"
+
+    @property
+    def settings(self) -> dict[str, str]:
+        """Settings a deployment may override, with the values the bundle defaults them to."""
+        defaults = {
+            "API_URL": self.api_url,
+            "RESOURCE_URL": self.server.resource,
+            "CLIENT_ID": self.server.client,
+            "AUDIENCE": self.server.audience,
+            "SCOPE": self.server.scope,
+            "ALLOW_WRITES": "false",
+        }
+        return {self._env(setting): value for setting, value in defaults.items()}
+
+    @property
+    def issuer_url(self) -> str:
+        return self._env("ISSUER_URL")
+
+    @property
+    def client_secret(self) -> str:
+        """Issued by the identity provider, so the bundle never generates it."""
+        return self._env("CLIENT_SECRET")
+
 
 @dataclass(frozen=True)
 class DeployContext:
@@ -122,6 +157,7 @@ class DockerDeployContext(DeployContext):
     include: tuple[str, ...] = field(default_factory=tuple)
     app_environment: tuple[str, ...] = field(default_factory=tuple)
     app_volumes: tuple[DeployVolume, ...] = field(default_factory=tuple)
+    mcp: DeployMcp | None = None
 
     @property
     def backend_image(self) -> str:
@@ -132,15 +168,27 @@ class DockerDeployContext(DeployContext):
         return self._release_image(FRONTEND_SERVICE)
 
     @property
+    def mcp_image(self) -> str:
+        return self._release_image(MCP_SERVICE)
+
+    @property
+    def release_components(self) -> tuple[str, ...]:
+        """Images each release builds and tags; a pinned ``docker.image`` is pulled as-is."""
+        return (
+            *(() if self.image else ("backend",)),
+            *((FRONTEND_SERVICE,) if self.frontend else ()),
+            *((MCP_SERVICE,) if self.mcp else ()),
+        )
+
+    @property
     def builds_on_host(self) -> bool:
         """Without a registry or an SSH copy, the host builds every image not pulled as-is."""
-        return self.delivery == "host" and (self.image is None or self.frontend is not None)
+        return self.delivery == "host" and bool(self.release_components)
 
     @property
     def release_repositories(self) -> tuple[str, ...]:
         """Repositories of the images each release tags, pruned on the host beyond ``retain``."""
-        components = (*(() if self.image else ("backend",)), *((FRONTEND_SERVICE,) if self.frontend else ()))
-        return tuple(self._repository(component) for component in components)
+        return tuple(map(self._repository, self.release_components))
 
     @property
     def registry_host(self) -> str | None:

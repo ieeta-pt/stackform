@@ -18,6 +18,12 @@ _FRONTEND_FILES = (
     ("nginx/config.js.template.jinja", "nginx/config.js.template"),
 )
 
+# The mcp service reads its own env file, rendered on the host apart from the backend's.
+_MCP_FILES = (
+    ("mcp.env.example.jinja", "mcp.env.example"),
+    ("roles/app/templates/mcp.env.j2.jinja", "roles/app/templates/mcp.env.j2"),
+)
+
 
 class DockerDeployGenerator(DeployGenerator[DockerDeployContext]):
     runtime_dir = Path(__file__).parent
@@ -31,7 +37,7 @@ class DockerDeployGenerator(DeployGenerator[DockerDeployContext]):
         return ("docker",)
 
     def files(self, ctx: DockerDeployContext) -> tuple[tuple[str, str], ...]:
-        return (*_BUNDLE_FILES, *(_FRONTEND_FILES if ctx.frontend else ()))
+        return (*_BUNDLE_FILES, *(_FRONTEND_FILES if ctx.frontend else ()), *(_MCP_FILES if ctx.mcp else ()))
 
     def ignore(self, ctx: DockerDeployContext) -> Ignore:
         """Only the delivery the bundle uses is shipped."""

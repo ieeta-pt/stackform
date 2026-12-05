@@ -30,6 +30,14 @@
 - name: Deliver the release images
   ansible.builtin.include_tasks: "deliver/{{ app_delivery }}.yml"
 
+- name: Render the mcp environment
+  ansible.builtin.template:
+    src: mcp.env.j2
+    dest: "{{ app_dir }}/mcp.env"
+    mode: "0600"
+  when: app_mcp
+  diff: false
+
 - name: Start the release
   ansible.builtin.include_tasks: release.yml
 

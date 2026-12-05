@@ -1,0 +1,7 @@
+- name: Deploy trustrisk
+  hosts: default
+  become: true
+  roles:
+    - role: docker
+      when: deploy_install_runtime | default(true) | bool
+    - app

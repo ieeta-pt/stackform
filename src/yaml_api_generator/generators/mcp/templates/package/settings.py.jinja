@@ -2,7 +2,7 @@ from pydantic import AnyHttpUrl
 from restmcp import McpSettings
 
 
-class Settings(McpSettings, env_prefix={{ (package | upper ~ "_") | py_constructor }}, validate_default=True):
+class Settings(McpSettings, env_prefix={{ mcp.env_prefix | py_constructor }}, validate_default=True):
     resource_url: AnyHttpUrl = {{ mcp.resource | py_constructor }}
     client_id: str = {{ mcp.client | py_constructor }}
     audience: str = {{ mcp.audience | py_constructor }}

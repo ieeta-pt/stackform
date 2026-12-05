@@ -5,8 +5,9 @@ app_retain: 3
 app_build: never
 image_tag: latest
 app_frontend_env: []
+app_mcp: false
 # Controller-side bundle files, never copied to the host
-app_sync_excludes: [/.env, /roles, /group_vars, /playbook.yml, /inventory.yml, /ansible.cfg, /requirements.yml]
+app_sync_excludes: [/.env, /mcp.env, /.secrets, /roles, /group_vars, /playbook.yml, /inventory.yml, /ansible.cfg, /requirements.yml]
 app_generated_secrets: []
 app_defaults: {}
 app_env: {}

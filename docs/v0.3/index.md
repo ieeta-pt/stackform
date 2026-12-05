@@ -49,4 +49,4 @@ Spec version 0.3 builds on [v0.2](/docs/v0.2). A spec opts in with
 
 ## Deployment
 
-- [Deploy](/docs/v0.3/deploy) — backend packages and processes, a hand-written frontend, registries and environments
+- [Deploy](/docs/v0.3/deploy) — backend packages and processes, a hand-written frontend, registries, environments and the MCP server

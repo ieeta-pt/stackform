@@ -22,6 +22,7 @@ from .context import (
     DeployContext,
     DeployDatastore,
     DeployFrontend,
+    DeployMcp,
     DeployPackage,
     DeployTarget,
     DockerDeployContext,
@@ -83,7 +84,7 @@ def build_deploy_context(
             f"{f.env_name}=${{{f.env_name}}}" for f in secret_fields if f.env_name not in defaults
         )
         _validate_memory_limits(docker, common)
-        return DockerDeployContext(
+        docker_context = DockerDeployContext(
             **common,
             image=docker.image,
             registry=docker.registry,
@@ -96,6 +97,8 @@ def build_deploy_context(
             app_environment=app_environment,
             app_volumes=tuple(fd.volume for fd in file_deployments if fd.volume),
         )
+        api_url = f"http://{docker_context.asgi_process.name}:{deploy.port}{ir.api.prefix}"
+        return replace(docker_context, mcp=DeployMcp(ir.mcp, api_url)) if ir.mcp else docker_context
 
     if deploy.runtime == "systemd":
         sd = deploy.systemd

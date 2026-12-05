@@ -261,37 +261,6 @@ def validate_spec_deploy(spec: dict[str, Any], spec_dir: Path) -> list[ConfigErr
     return list(chain.from_iterable(rule(deploy_spec) for rule in _RULES))
 
 
-def _unknown_keys(node: Any, schema: dict[str, Any], defs: dict[str, Any], path: str) -> Iterator[str]:
-    schema = defs[schema["$ref"].rsplit("/", 1)[1]] if "$ref" in schema else schema
-    known = schema.get("properties")
-    if not isinstance(node, dict) or known is None:
-        return
-    for key, value in node.items():
-        if key in known:
-            yield from _unknown_keys(value, known[key], defs, f"{path}.{key}")
-        else:
-            yield f"{path}.{key}"
-
-
-def warn_unknown_deploy_keys(spec: dict[str, Any], schema: dict[str, Any]) -> list[ConfigError]:
-    """Warn about deploy keys the spec version ignores, such as v0.3 keys in a v0.2 spec."""
-    if "deploy" not in spec:
-        return []
-    deploy_schema = schema.get("properties", {}).get("deploy", {"properties": {}})
-    return [
-        ConfigError(
-            code="DEPLOY_KEY_IGNORED",
-            message=f"'{path}' is not supported by this spec version and is ignored",
-            path=path,
-            hint='Upgrade to version: "0.3"',
-            severity="warning",
-        )
-        for path in _unknown_keys(spec["deploy"], deploy_schema, schema.get("$defs", {}), "deploy")
-    ]
-
-
-def check_spec_deploy(spec: dict[str, Any], spec_dir: Path, schema: dict[str, Any]) -> list[ConfigError]:
-    """Cross-key violations where the spec version supports ``deploy:``; warnings about the keys it ignores elsewhere."""
-    if str(spec.get("version", "")) in DEPLOY_VERSIONS:
-        return validate_spec_deploy(spec, spec_dir)
-    return warn_unknown_deploy_keys(spec, schema)
+def check_spec_deploy(spec: dict[str, Any], spec_dir: Path) -> list[ConfigError]:
+    """Cross-key violations where the spec version supports the deploy extension keys."""
+    return validate_spec_deploy(spec, spec_dir) if str(spec.get("version", "")) in DEPLOY_VERSIONS else []

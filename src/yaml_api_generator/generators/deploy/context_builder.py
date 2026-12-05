@@ -1,6 +1,6 @@
 from collections import Counter
 from collections.abc import Iterable
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
 from sqlalchemy.engine import make_url
@@ -12,8 +12,10 @@ from ...ir import (
     IRDeployFrontend,
     IRDeployProcess,
     IRDocument,
+    IRMongo,
     IRPostgres,
 )
+from ...ir.api import GENERATED_ASGI_PROCESS
 from ..backend.builders import build_context
 from ..backend.builders.settings_builder import build_settings_fields
 from .context import (
@@ -35,14 +37,15 @@ def build_deploy_context(
     ir: IRDocument,
     spec_dir: Path,
     target: DeployTarget = DeployTarget(),
+    application: str = GENERATED_ASGI_PROCESS.asgi,
 ) -> DeployContext:
-    """``target`` is the host of a bundle without environments; environments ignore it."""
+    """``target`` is the host of a bundle without environments; environments ignore it.
+    ``application`` is the ASGI application the backend target generates."""
     if ir.deploy is None:
         raise ValueError("spec has no 'deploy:' section")
 
     deploy = ir.deploy
     name = deploy.name or "app"
-    mongo_db = ir.mongo.database
     context = build_context(ir)
     secret_fields = [f for f in build_settings_fields(context) if f.secret]
     secret_env_names = tuple(f.env_name for f in secret_fields)
@@ -57,14 +60,12 @@ def build_deploy_context(
         name=name,
         port=deploy.port,
         runtime=deploy.runtime,
-        mongo_local=deploy.mongo_local,
-        mongo_db=mongo_db,
         env_vars=env_vars,
         has_auth=bool(ir.identityCollections),
         target=None if deploy.environments else target,
         datastores=datastores,
         environments=_environments(deploy, (f.env_name for f in secret_fields if f.generator)),
-        processes=_validated_processes(deploy, datastores),
+        processes=_validated_processes(deploy, datastores, application),
         packages=tuple(_package((spec_dir / package).resolve()) for package in deploy.backend.packages),
         system_packages=deploy.backend.system_packages,
         frontend=_frontend(deploy.frontend, spec_dir, ir.has_ui, secret_env_names),
@@ -138,9 +139,15 @@ def _delivery(docker: IRDeployDocker) -> str:
     return "host" if docker.delivery == "registry" and docker.registry is None else docker.delivery
 
 
-def _validated_processes(deploy: IRDeploy, datastores: Iterable[DeployDatastore]) -> tuple[IRDeployProcess, ...]:
-    """The backend processes, once none is named after a datastore service, which only the generator knows."""
-    processes = deploy.backend.processes
+def _validated_processes(
+    deploy: IRDeploy, datastores: Iterable[DeployDatastore], application: str
+) -> tuple[IRDeployProcess, ...]:
+    """The backend processes, the generated one serving ``application``, once none is named
+    after a datastore service, which only the generator knows."""
+    processes = tuple(
+        replace(process, asgi=application) if process == GENERATED_ASGI_PROCESS else process
+        for process in deploy.backend.processes
+    )
     if clash := sorted({process.name for process in processes} & {ds.service for ds in datastores}):
         raise ValueError(f"deploy processes {clash} clash with datastore services of the same name")
     names = {p.name for p in processes} | {ds.service for ds in datastores if ds.local}
@@ -173,16 +180,14 @@ def _frontend(
 def _build_datastores(ir: IRDocument) -> tuple[DeployDatastore, ...]:
     base_names = {"postgres": "postgres", "mongodb": "mongodb", "mongo": "mongodb"}
     type_counts = Counter(base_names.get(ds.type, ds.type) for ds in ir.datastores.values())
-    seen: Counter = Counter()
     result: list[DeployDatastore] = []
 
     for name, ds in ir.datastores.items():
         base = base_names.get(ds.type, ds.type)
-        seen[base] += 1
         service = base if type_counts[base] == 1 else f"{base}-{name}"
         result.append(
             _postgres_datastore(service, ds) if isinstance(ds, IRPostgres)
-            else _mongo_datastore(service, ds)
+            else _mongo_datastore(service, ds, ir.deploy.mongo_local)
         )
     return tuple(result)
 
@@ -198,21 +203,21 @@ def _postgres_datastore(service: str, ds: IRPostgres) -> DeployDatastore:
         type="postgres",
         image="postgres:16",
         local=local,
-        app_env={"DATABASE_URL": f"postgresql+asyncpg://{user}:{password}@{service}:5432/{db}"},
+        app_env={"DATABASE_URL": f"postgresql+asyncpg://{user}:{password}@{service}:5432/{db}" if local else ds.dsn},
         service_env={"POSTGRES_DB": db, "POSTGRES_USER": user, "POSTGRES_PASSWORD": password},
         volume=f"{service}_data",
         volume_path="/var/lib/postgresql/data",
     )
 
 
-def _mongo_datastore(service: str, ds) -> DeployDatastore:
-    local = "localhost" in ds.uri or "127.0.0.1" in ds.uri
+def _mongo_datastore(service: str, ds: IRMongo, declared_local: bool | None) -> DeployDatastore:
+    local = ds.is_local if declared_local is None else declared_local
     return DeployDatastore(
         service=service,
         type="mongodb",
         image="mongo:8",
         local=local,
-        app_env={"MONGO_URI": f"mongodb://{service}:27017", "MONGO_DB": ds.database},
+        app_env={"MONGO_URI": f"mongodb://{service}:27017" if local else ds.uri, "MONGO_DB": ds.database},
         service_env={},
         volume=f"{service}_data",
         volume_path="/data/db",

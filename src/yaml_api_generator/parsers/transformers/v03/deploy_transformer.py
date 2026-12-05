@@ -5,6 +5,7 @@ from itertools import starmap
 from typing import Any
 
 from yaml_api_generator.ir import (
+    IRApi,
     IRDeploy,
     IRDeployBackend,
     IRDeployDocker,
@@ -57,8 +58,8 @@ def _environment(name: str, data: dict[str, Any]) -> IRDeployEnvironment:
 class V03DeployTransformer(DeployTransformer):
     """Extends the v0.2 deploy IR with the v0.3 keys."""
 
-    def build(self, deploy_data: Any, mongo_config: dict[str, Any]) -> IRDeploy | None:
-        deploy = super().build(deploy_data, mongo_config)
+    def build(self, deploy_data: Any, api: IRApi) -> IRDeploy | None:
+        deploy = super().build(deploy_data, api)
         if deploy is None:
             return None
         return replace(

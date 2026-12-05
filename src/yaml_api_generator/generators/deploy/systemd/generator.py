@@ -12,3 +12,6 @@ class SystemdDeployGenerator(DeployGenerator[SystemdDeployContext]):
     def stage(self, ctx: SystemdDeployContext, stager: BundleStager) -> SystemdDeployContext:
         stager.packages(ctx.packages)
         return ctx
+
+    def runtime_roles(self, ctx: SystemdDeployContext) -> tuple[str, ...]:
+        return ("mongodb",) if ctx.local_mongo else ()

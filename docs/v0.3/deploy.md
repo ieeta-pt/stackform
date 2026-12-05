@@ -9,7 +9,7 @@ on this page is optional. A spec that uses none of them generates the same
 bundle as a v0.2 spec.
 
 The keys from `docker.registry` onwards are v0.3 behavior. A v0.1 or v0.2 spec
-that sets them gets a `DEPLOY_KEY_IGNORED` warning and keeps its old bundle.
+that sets them is rejected.
 
 ```yaml
 deploy:

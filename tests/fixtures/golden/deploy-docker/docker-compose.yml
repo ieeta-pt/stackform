@@ -17,7 +17,7 @@ services:
       timeout: 5s
       retries: 6
     environment:
-      - MONGO_URI=${MONGO_URI:-mongodb://mongodb:27017}
+      - MONGO_URI=${MONGO_URI:-mongodb://mongo:27017}
       - MONGO_DB=${MONGO_DB:-docker_app_db}
       - PORT=${PORT:-8080}
       - FRONTEND_URL=${FRONTEND_URL:-http://localhost}

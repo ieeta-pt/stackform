@@ -196,23 +196,20 @@ and point `auth.roles: role` at it, then add `- admin` to the relevant access
 lists. The standalone entity-level `roles:` block is parsed but not wired in
 v0.2 -- use `auth.roles: <enumFieldName>` instead.
 
-> **Enforcement status**
+> **Enforcement**
 >
-> Roles (exact match), `<entity>:*` scoping, and ownership/ABAC `when` rules
+> Roles, role hierarchies, `<entity>:*` scoping, and ownership/ABAC `when` rules
 > are enforced by the generated FastAPI backend, the generated DRF backend, and the
-> `yaml-api run` dev server alike. A request that fails a rule gets 401 (missing or
-> invalid credentials), 403 (authenticated but not allowed), or 404 (record not
-> found, checked before ownership). Two current limitations: role hierarchy (for
-> example `admin` inheriting `moderator`) is accepted in YAML but not yet applied
-> during enforcement -- only exact role matches are checked; and conditional or
-> ownership rules require a v0.2 spec, because v0.1 specs do not parse `when` rules.
+> `stackform run` dev server alike. A request that no rule admits gets 401 when it
+> carries no valid credentials and 403 otherwise; a missing record answers 404
+> before ownership is checked.
 
 ## Running it
 
 Save the spec as `todo.yaml` and run it with the in-process dev server:
 
 ```sh
-yaml-api run todo.yaml
+stackform run todo.yaml
 ```
 
 The dev server reads its database connection from `YAML_API_MONGO_URI` and
@@ -222,7 +219,7 @@ for the OpenAPI UI.
 To generate a deployable FastAPI backend instead:
 
 ```sh
-yaml-api build todo.yaml -o ./target
+stackform build todo.yaml -o ./target
 ```
 
 The backend lands in `./target/backend/`. The generated backend reads
@@ -233,8 +230,8 @@ plus the auth settings below.
 | ---------------------- | --------------------- | -------------------------------- |
 | `MONGO_URI`            | generated backend     | `mongodb://localhost:27017`      |
 | `MONGO_DB`             | generated backend     | `yaml_api`                       |
-| `YAML_API_MONGO_URI`   | `yaml-api run`        | the spec's `mongo.uri`           |
-| `YAML_API_MONGO_DB`    | `yaml-api run`        | the spec's `mongo.database`      |
+| `YAML_API_MONGO_URI`   | `stackform run`        | the spec's `mongo.uri`           |
+| `YAML_API_MONGO_DB`    | `stackform run`        | the spec's `mongo.database`      |
 | `JWT_SECRET`           | both                  | dev placeholder (set in prod)    |
 | `JWT_EXPIRATION_HOURS` | both                  | `24`                             |
 | `PASSWORD_HASH_ROUNDS` | both                  | `390000`                         |

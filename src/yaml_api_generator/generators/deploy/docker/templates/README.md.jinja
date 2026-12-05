@@ -17,10 +17,11 @@ Edit the `.env` file with your configuration:
 {% for name, value in ctx.env_vars.items() %}
 {{ name }}={{ value or "your_value_here" }}
 {% endfor %}
-{% if ctx.mongo_local %}
-MONGO_URI=mongodb://mongodb:27017
-MONGO_DB={{ ctx.mongo_db }}
-{% endif %}
+{% for ds in ctx.datastores %}
+{% for name, value in ds.app_env.items() %}
+{{ name }}={{ value }}
+{% endfor %}
+{% endfor %}
 ```
 
 ### 2. Start Services
@@ -34,9 +35,9 @@ This will start:
 {% if ctx.frontend %}
 - Frontend on port 80 (`FRONTEND_PORT`), built inside its image
 {% endif %}
-{% if ctx.mongo_local %}
-- MongoDB on internal network (not exposed externally)
-{% endif %}
+{% for ds in ctx.local_datastores %}
+- {{ ds.service }} on internal network (not exposed externally)
+{% endfor %}
 
 ### 3. Check Status
 
@@ -47,7 +48,8 @@ docker compose logs -f
 
 ## Services
 
-- **{{ ctx.asgi_process.name }}**: Backend API service (FastAPI)
+- **{{ ctx.asgi_process.name }}**: Backend API service
+  - ASGI application: `{{ ctx.asgi_process.asgi }}`
   - Port: {{ ctx.port }}
   - Built from: `backend/`
   {% if ctx.has_auth %}
@@ -61,11 +63,12 @@ docker compose logs -f
   - Runtime config: `/config.js`
 {% endif %}
 
-{% if ctx.mongo_local %}
-- **mongodb**: MongoDB database
-  - Internal port: 27017
-  - Data volume: `mongo_data`
-{% endif %}
+{% for ds in ctx.local_datastores %}
+- **{{ ds.service }}**: {{ ds.type }} database (`{{ ds.image }}`)
+  {% if ds.volume %}
+  - Data volume: `{{ ds.volume }}`
+  {% endif %}
+{% endfor %}
 
 ## Development
 
@@ -174,9 +177,9 @@ docker compose logs {{ ctx.asgi_process.name }}
 ```
 
 Common issues:
-{% if ctx.mongo_local %}
-- MongoDB not ready: Wait a few seconds and restart
-{% endif %}
+{% for ds in ctx.local_datastores %}
+- {{ ds.service }} not ready: Wait a few seconds and restart
+{% endfor %}
 - Missing environment variables: Check `.env` file
 - Port already in use: Change port in docker-compose.yml
 
@@ -190,10 +193,10 @@ Common issues:
 
 ### Database connection errors
 
-{% if ctx.mongo_local %}
-- MongoDB service should be running: `docker compose ps mongodb`
-- Connection string should be: `mongodb://mongodb:27017`
+{% for ds in ctx.datastores %}
+{% if ds.local %}
+- {{ ds.service }} should be running: `docker compose ps {{ ds.service }}`
 {% else %}
-- Check your external MongoDB connection string in `.env`
-- Ensure network connectivity from container to MongoDB
+- Check the external {{ ds.type }} connection string in `.env` and network connectivity from the container
 {% endif %}
+{% endfor %}

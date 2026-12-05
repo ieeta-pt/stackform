@@ -2,6 +2,7 @@ from pathlib import Path
 from typing import Type
 
 from ...ir import IRDocument
+from ...ir.api import GENERATED_ASGI_PROCESS
 from .base import DeployGenerator
 from .context import DeployTarget
 from .context_builder import build_deploy_context
@@ -19,8 +20,9 @@ def generate_deploy(
     output_dir: str,
     spec_dir: str | Path,
     target: DeployTarget = DeployTarget(),
+    application: str = GENERATED_ASGI_PROCESS.asgi,
 ) -> None:
-    ctx = build_deploy_context(ir, Path(spec_dir), target)
+    ctx = build_deploy_context(ir, Path(spec_dir), target, application)
     backend_cls = _BACKENDS.get(ctx.runtime)
     if backend_cls is None:
         raise ValueError(f"no backend for runtime: {ctx.runtime}")

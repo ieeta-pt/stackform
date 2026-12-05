@@ -14,6 +14,8 @@ This directory contains Docker deployment configuration for my-api-service.
 Edit the `.env` file with your configuration:
 
 ```bash
+MONGO_URI=mongodb://mongo:27017
+MONGO_DB=docker_app_db
 ```
 
 ### 2. Start Services
@@ -34,7 +36,8 @@ docker compose logs -f
 
 ## Services
 
-- **app**: Backend API service (FastAPI)
+- **app**: Backend API service
+  - ASGI application: `app:app`
   - Port: 8080
   - Built from: `backend/`
 
@@ -127,5 +130,4 @@ Common issues:
 
 ### Database connection errors
 
-- Check your external MongoDB connection string in `.env`
-- Ensure network connectivity from container to MongoDB
+- Check the external mongodb connection string in `.env` and network connectivity from the container

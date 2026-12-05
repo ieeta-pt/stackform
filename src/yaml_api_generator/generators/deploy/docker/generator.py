@@ -27,6 +27,9 @@ class DockerDeployGenerator(DeployGenerator[DockerDeployContext]):
         stager.frontend(ctx.frontend)
         return replace(ctx, extra_services=stager.services(ctx.extra_services))
 
+    def runtime_roles(self, ctx: DockerDeployContext) -> tuple[str, ...]:
+        return ("docker",)
+
     def files(self, ctx: DockerDeployContext) -> tuple[tuple[str, str], ...]:
         return (*_BUNDLE_FILES, *(_FRONTEND_FILES if ctx.frontend else ()))
 

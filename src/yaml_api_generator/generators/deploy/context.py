@@ -76,8 +76,6 @@ class DeployContext:
     name: str
     port: int
     runtime: str
-    mongo_local: bool
-    mongo_db: str
     env_vars: dict[str, str]
     has_auth: bool
     target: DeployTarget | None
@@ -102,6 +100,14 @@ class DeployContext:
     def host_env(self) -> dict[str, str]:
         """Remote environment values that neither the environments nor the host's generated secrets set."""
         return {name: value for name, value in self.env_vars.items() if name not in self.secret_env_names}
+
+    @property
+    def local_datastores(self) -> tuple[DeployDatastore, ...]:
+        return tuple(ds for ds in self.datastores if ds.local)
+
+    @property
+    def local_mongo(self) -> bool:
+        return any(ds.type == "mongodb" for ds in self.local_datastores)
 
 
 @dataclass(frozen=True)

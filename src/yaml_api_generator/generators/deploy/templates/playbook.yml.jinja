@@ -21,10 +21,10 @@
 {% endif %}
   become: true
   roles:
-    {% if ctx.mongo_local %}
-    - role: mongodb
+    {% for role in runtime_roles %}
+    - role: {{ role }}
       when: deploy_install_runtime | default(true) | bool
-    {% endif %}
+    {% endfor %}
     {% for role in roles %}
     - {{ role }}
     {% endfor %}

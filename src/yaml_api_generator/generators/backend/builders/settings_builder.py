@@ -77,20 +77,26 @@ def build_settings_fields(ctx: CompileContext) -> list[SettingField]:
                 add(SettingField("JWT_RETIRED_PUBLIC_KEY", "str", ""))
             else:
                 add(SettingField("JWT_SECRET", "str", None, secret=True, generator=_token))
-            if ctx.session.refresh:
-                add(SettingField(
-                    "JWT_ACCESS_TTL_SECONDS", "int", str(ctx.session.ttl or 900)
-                ))
-                add(SettingField("JWT_REFRESH_TTL_SECONDS", "int", "2592000"))
-            else:
+            if ctx.session.ttl is None:
                 add(SettingField("JWT_EXPIRATION_HOURS", "int", "24"))
+            else:
+                add(SettingField("JWT_ACCESS_TTL_SECONDS", "int", str(ctx.session.ttl)))
+            if ctx.session.refresh:
+                add(SettingField("JWT_REFRESH_TTL_SECONDS", "int", "2592000"))
 
-        if ctx.auth.has_app_oidc_auth:
+        if ctx.auth.has_external_login:
             add(SettingField("FRONTEND_URL", "str", ""))
             for provider_name, provider in ctx.auth.providers.items():
                 if isinstance(provider, IROIDCProvider) and provider.client_secret is not None:
-                    env_name = f"{provider_name.upper()}_CLIENT_SECRET"
-                    add(SettingField(env_name, "str", None, secret=True))
+                    add(
+                        SettingField(
+                            f"{to_py_identifier(provider_name).upper()}_CLIENT_SECRET",
+                            "str",
+                            None,
+                            secret=True,
+                            value=provider.client_secret,
+                        )
+                    )
                 if isinstance(provider, IROIDCProvider) and provider.dpop:
                     add(
                         SettingField(
@@ -109,5 +115,5 @@ def build_settings_fields(ctx: CompileContext) -> list[SettingField]:
 
 
 def generated_secret_values(fields: list[SettingField]) -> dict[str, str]:
-    """Return a mapping of env_name -> freshly generated value."""
-    return {f.env_name: f.generator() for f in fields if f.generator is not None}
+    """Return a mapping of env_name -> the secret's spec value or a freshly generated one."""
+    return {f.env_name: f.generator() if f.generator else f.value for f in fields if f.generator or f.value is not None}

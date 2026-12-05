@@ -4,7 +4,7 @@ import re
 from collections.abc import Iterator
 from typing import Any
 
-from yaml_api_generator.ir import IRDeploy, IRDeployDocker, IRDeploySystemd
+from yaml_api_generator.ir import IRApi, IRDeploy, IRDeployDocker, IRDeploySystemd
 
 _ENV_TOKEN = re.compile(r"\$\{([A-Z_][A-Z0-9_]*)(?::-[^}]*)?\}")
 
@@ -23,18 +23,17 @@ def _strings(node: Any) -> Iterator[str]:
 class DeployTransformer:
     """Builds the deploy IR from the v0.2 ``deploy:`` keys."""
 
-    def build(self, deploy_data: Any, mongo_config: dict[str, Any]) -> IRDeploy | None:
+    def build(self, deploy_data: Any, api: IRApi) -> IRDeploy | None:
         """Deploy IR, or None when the spec configures no deploy runtime."""
         if not isinstance(deploy_data, dict) or not deploy_data.get("runtime"):
             return None
 
         systemd_data = deploy_data.get("systemd")
-        mongo_uri = mongo_config.get("uri", "mongodb://localhost:27017")
         return IRDeploy(
             runtime=str(deploy_data["runtime"]),
             name=deploy_data.get("name"),
-            port=int(deploy_data.get("port", 8000)),
-            mongo_local=not mongo_config or "localhost" in mongo_uri or "127.0.0.1" in mongo_uri,
+            port=int(deploy_data.get("port", api.port)),
+            mongo_local=deploy_data.get("mongo", {}).get("local"),
             env_vars=tuple(sorted({
                 name for text in _strings(deploy_data) for name in _ENV_TOKEN.findall(text)
             })),

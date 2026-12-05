@@ -10,8 +10,6 @@ def _ctx(extra_services):
         name="app",
         port=8000,
         runtime="docker",
-        mongo_local=False,
-        mongo_db="testdb",
         env_vars={},
         has_auth=False,
         target=DeployTarget(),

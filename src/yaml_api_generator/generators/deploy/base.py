@@ -20,8 +20,6 @@ _SHARED_FILES = (
     ("roles/app/defaults/main.yml.jinja", "roles/app/defaults/main.yml"),
 )
 
-_MONGO_FILES = (("roles/mongodb/tasks/main.yml.jinja", "roles/mongodb/tasks/main.yml"),)
-
 Context = TypeVar("Context", bound=DeployContext)
 Ignore = Callable[[str, list[str]], Iterable[str]]
 
@@ -46,8 +44,10 @@ class DeployGenerator(ABC, Generic[Context]):
         output_dir.mkdir(parents=True, exist_ok=True)
         ctx = self.stage(ctx, BundleStager(spec_dir, output_dir))
         env = self._environment()
-        for template, destination in (*_SHARED_FILES, *(_MONGO_FILES if ctx.mongo_local else ()), *self.files(ctx)):
-            self._render(env, template, output_dir / destination, ctx=ctx, roles=self.roles)
+        runtime_roles = self.runtime_roles(ctx)
+        role_files = ((f"roles/{role}/tasks/main.yml.jinja", f"roles/{role}/tasks/main.yml") for role in runtime_roles)
+        for template, destination in (*_SHARED_FILES, *role_files, *self.files(ctx)):
+            self._render(env, template, output_dir / destination, ctx=ctx, roles=self.roles, runtime_roles=runtime_roles)
         for environment in ctx.environments:
             self._render(
                 env, "group_vars/environment.yml.jinja", output_dir / "group_vars" / f"{environment.name}.yml",
@@ -59,6 +59,11 @@ class DeployGenerator(ABC, Generic[Context]):
     @abstractmethod
     def stage(self, ctx: Context, stager: BundleStager) -> Context:
         """Copy the hand-written sources into the bundle and return the context the templates render."""
+
+    def runtime_roles(self, ctx: Context) -> tuple[str, ...]:
+        """Roles rendered from ``roles/<role>/tasks/main.yml.jinja`` that install the runtime,
+        skipped on hosts provisioned beforehand with ``deploy_install_runtime=false``."""
+        return ()
 
     def files(self, ctx: Context) -> Iterable[tuple[str, str]]:
         """The runtime's own ``(template, bundle path)`` pairs."""

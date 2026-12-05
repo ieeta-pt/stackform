@@ -197,14 +197,11 @@ def test_environment_env_and_secrets_are_disjoint(tmp_path):
     ]
 
 
-def test_v02_warns_on_v03_deploy_keys(tmp_path):
+def test_v02_rejects_v03_deploy_keys(tmp_path):
     spec = _write(tmp_path, {"docker": {"registry": "ghcr.io/acme/app"}, "environments": {}}, version="0.2")
-    result = load_and_generate_ir(spec)
-    assert [(w.code, w.path) for w in result.warnings if w.code == "DEPLOY_KEY_IGNORED"] == [
-        ("DEPLOY_KEY_IGNORED", "deploy.docker.registry"),
-        ("DEPLOY_KEY_IGNORED", "deploy.environments"),
-    ]
-    assert result.ir.deploy.docker == IRDeployDocker()
+    with pytest.raises(ConfigErrors) as raised:
+        load_and_generate_ir(spec)
+    assert sorted(error.path for error in raised.value.errors) == ["deploy", "deploy.docker"]
 
 
 def test_full_deploy_spec_builds_ir(tmp_path, extensions, web):

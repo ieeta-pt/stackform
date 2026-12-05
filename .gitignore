@@ -14,4 +14,18 @@ env/
 .ruff_cache/
 .mypy_cache/
 .pytest_cache/
+.hypothesis/
 target/
+
+# Generator output
+generated/
+admin-output/
+
+# Loose scratch specifications; the corpus lives in the subdirectories
+examples/*
+!examples/*/
+!examples/polyglot.yaml
+
+# Editors
+.idea/
+.vscode/

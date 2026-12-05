@@ -1597,7 +1597,7 @@
             },
             "memory_limits": {
               "type": "object",
-              "additionalProperties": { "type": "string", "pattern": "^[1-9][0-9]*[kmg]$" },
+              "additionalProperties": { "$ref": "yaml-spec-v0.2.schema.json#/$defs/MemorySize" },
               "description": "Memory caps by generated Compose service name; also disables swap for those services."
             },
             "mongo_cache_gb": {

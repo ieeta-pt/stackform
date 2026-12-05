@@ -1519,10 +1519,27 @@
             }
           ]
         },
+        "entrypoint": {
+          "$ref": "#/$defs/DeployService/properties/command"
+        },
+        "restart": {
+          "type": "string",
+          "pattern": "^(no|always|unless-stopped|on-failure(:[1-9][0-9]*)?)$"
+        },
+        "mem_limit": {
+          "$ref": "#/$defs/MemorySize"
+        },
+        "memswap_limit": {
+          "$ref": "#/$defs/MemorySize"
+        },
         "profiles": {
           "$ref": "#/$defs/StringList"
         }
       }
+    },
+    "MemorySize": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*[kmg]$"
     },
     "OperationName": {
       "description": "An operation name, which becomes a method of the generated repository and service classes",

@@ -37,6 +37,10 @@ deploy:
   services:
     mailpit:
       image: axllent/mailpit:latest
+      entrypoint: [/mailpit]
+      restart: unless-stopped
+      mem_limit: 64m
+      memswap_limit: 64m
       profiles: [local]
   environments:
     staging:

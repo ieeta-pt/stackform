@@ -1,0 +1,127 @@
+"""MCP server exposing every route of the generated REST API as a tool."""
+
+import os
+
+import httpx
+import jsonschema
+import uvicorn
+from mcp.server import Server, ServerRequestContext
+from mcp.shared.exceptions import MCPError
+from mcp.types import (
+    CallToolRequestParams,
+    CallToolResult,
+    ListToolsResult,
+    PaginatedRequestParams,
+    TextContent,
+    Tool as ToolDefinition,
+)
+from mcp.types.jsonrpc import INVALID_PARAMS
+{% if ctx.auth.has_idp_auth %}
+from mcp.server.auth.middleware.auth_context import AuthContextMiddleware
+from mcp.server.auth.middleware.bearer_auth import BearerAuthBackend, RequireAuthMiddleware
+from mcp.server.auth.provider import AccessToken
+from mcp.server.auth.routes import build_resource_metadata_url, create_protected_resource_routes
+from starlette.applications import Starlette
+from starlette.middleware import Middleware
+from starlette.middleware.authentication import AuthenticationMiddleware
+from starlette.routing import Mount
+
+import idp_auth
+{% endif %}
+from mcp_bridge import ApiBridge, Operation, Tool
+
+API_URL = os.environ.get("API_URL", "http://localhost:{{ ctx.app.port }}")
+MCP_HOST = os.environ.get("MCP_HOST", "127.0.0.1")
+MCP_PORT = int(os.environ.get("MCP_PORT", "{{ ctx.app.port + 1 }}"))
+{% if ctx.auth.has_idp_auth %}
+MCP_RESOURCE_URL = os.environ.get("MCP_RESOURCE_URL", f"http://{MCP_HOST}:{MCP_PORT}/mcp")
+{% endif %}
+
+TOOLS = {
+    tool.name: tool
+    for tool in (
+{% for tool in tools %}
+        {{ tool | py_constructor }},
+{% endfor %}
+    )
+}
+
+bridge = ApiBridge(httpx.AsyncClient(base_url=API_URL))
+
+
+async def list_tools(ctx: ServerRequestContext, params: PaginatedRequestParams | None) -> ListToolsResult:
+    return ListToolsResult(
+        tools=[
+            ToolDefinition(name=tool.name, description=tool.description, input_schema=tool.input_schema)
+            for tool in TOOLS.values()
+        ]
+    )
+
+
+async def call_tool(ctx: ServerRequestContext, params: CallToolRequestParams) -> CallToolResult:
+    """Answers with the API response; an error status reaches the model as a failed tool call it can react to."""
+    if params.name not in TOOLS:
+        raise MCPError(INVALID_PARAMS, f"Unknown tool: {params.name}")
+    tool, arguments = TOOLS[params.name], params.arguments or {}
+    try:
+        jsonschema.validate(arguments, tool.input_schema)
+    except jsonschema.ValidationError as error:
+        return CallToolResult(content=[TextContent(type="text", text=error.message)], is_error=True)
+    response = await bridge.call(tool, arguments, ctx.request.headers.get("authorization"))
+    return CallToolResult(content=[TextContent(type="text", text=response.text)], is_error=response.is_error)
+
+
+server = Server("api", on_list_tools=list_tools, on_call_tool=call_tool)
+transport = server.streamable_http_app(stateless_http=True, host=MCP_HOST)
+{% if ctx.auth.has_idp_auth %}
+
+IDP_PROVIDERS = {
+{% for provider in ctx.auth.idp_providers %}
+    {{ provider.authorization_server | py_constructor }}: {
+        'discovery_url': {{ provider.discovery_url | py_constructor }},
+        'client_id': {{ provider.client_id | py_constructor }},
+    },
+{% endfor %}
+}
+
+
+class IdpTokenVerifier:
+    """Accepts a token a trusted IdP signed for this MCP server: its ``aud`` names ``MCP_RESOURCE_URL``."""
+
+    async def verify_token(self, token: str) -> AccessToken | None:
+        issuer = idp_auth.unverified_issuer(token)
+        provider = IDP_PROVIDERS.get(issuer)
+        claims = provider and await idp_auth.verify_idp_token(
+            token, **provider, issuer=issuer, audiences=[MCP_RESOURCE_URL]
+        )
+        if not claims:
+            return None
+        return AccessToken(
+            token=token,
+            client_id=claims.get("azp", claims["sub"]),
+            scopes=claims.get("scope", "").split(),
+            expires_at=claims["exp"],
+            resource=MCP_RESOURCE_URL,
+            subject=claims["sub"],
+            claims=claims,
+        )
+
+
+app = Starlette(
+    routes=[
+        *create_protected_resource_routes(MCP_RESOURCE_URL, list(IDP_PROVIDERS)),
+        Mount("/", app=RequireAuthMiddleware(transport, [], build_resource_metadata_url(MCP_RESOURCE_URL))),
+    ],
+    middleware=[
+        Middleware(AuthenticationMiddleware, backend=BearerAuthBackend(IdpTokenVerifier())),
+        Middleware(AuthContextMiddleware),
+    ],
+    lifespan=lambda _: server.session_manager.run(),
+)
+{% else %}
+app = transport
+{% endif %}
+
+
+if __name__ == "__main__":
+    uvicorn.run(app, host=MCP_HOST, port=MCP_PORT)

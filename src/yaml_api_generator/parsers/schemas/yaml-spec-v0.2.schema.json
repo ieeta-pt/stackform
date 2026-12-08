@@ -1374,9 +1374,10 @@
           ]
         },
         "services": {
+          "description": "Compose service definitions, emitted verbatim into the generated docker-compose.yml",
           "type": "object",
           "additionalProperties": {
-            "$ref": "#/$defs/DeployService"
+            "type": "object"
           }
         },
         "include": {
@@ -1411,113 +1412,6 @@
               "type": "string"
             }
           }
-        }
-      }
-    },
-    "DeployService": {
-      "type": "object",
-      "additionalProperties": false,
-      "anyOf": [
-        {
-          "required": [
-            "image"
-          ]
-        },
-        {
-          "required": [
-            "build"
-          ]
-        }
-      ],
-      "properties": {
-        "image": {
-          "type": "string"
-        },
-        "build": {
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "context": {
-                  "type": "string"
-                },
-                "dockerfile": {
-                  "type": "string"
-                },
-                "args": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          ]
-        },
-        "ports": {
-          "type": "array",
-          "items": {
-            "type": [
-              "integer",
-              "string"
-            ]
-          }
-        },
-        "environment": {
-          "oneOf": [
-            {
-              "type": "object",
-              "additionalProperties": {
-                "type": "string"
-              }
-            },
-            {
-              "$ref": "#/$defs/StringList"
-            }
-          ]
-        },
-        "volumes": {
-          "$ref": "#/$defs/StringList"
-        },
-        "depends_on": {
-          "oneOf": [
-            {
-              "$ref": "#/$defs/StringList"
-            },
-            {
-              "type": "object",
-              "additionalProperties": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "condition"
-                ],
-                "properties": {
-                  "condition": {
-                    "enum": [
-                      "service_started",
-                      "service_healthy",
-                      "service_completed_successfully"
-                    ]
-                  }
-                }
-              }
-            }
-          ]
-        },
-        "command": {
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "$ref": "#/$defs/StringList"
-            }
-          ]
         }
       }
     },

@@ -169,7 +169,7 @@ stackform run myapp.yaml --host 0.0.0.0 -p 8000
 |----------|---------|-------------|
 | `API_URL` | `http://localhost:<api.port>` | Origin of the generated REST API the tools call. |
 | `MCP_HOST` | `127.0.0.1` | Host the generated `server.py` binds to. |
-| `MCP_PORT` | `api.port + 1` | Port the generated `server.py` binds to. |
+| `MCP_PORT` | `mcp.port` | Port the generated `server.py` binds to. |
 | `MCP_RESOURCE_URL` | `http://<MCP_HOST>:<MCP_PORT>/mcp` | Public URL of the MCP endpoint; IdP tokens must name it in `aud`. Present only for specs with a `trust: idp` provider. |
 
 See [MCP server](/docs/v0.3/mcp-server) for how each one is used.
@@ -184,6 +184,9 @@ The generated `docker-compose.yml` exposes these for `docker compose`:
 | `MONGO_DB` | `mongo.database` from the spec | Backend MongoDB database name. |
 | `APP_PORT` | `deploy.port` | Host port mapped to the backend container. |
 | `FRONTEND_PORT` | `80` | Host port mapped to the frontend container. |
+| `API_URL` | `http://app:<port>` | API origin the MCP server calls inside the compose network. Only with an `mcp:` block. |
+| `MCP_PORT` | `mcp.port` | Port the MCP server binds to and publishes on the host. Only with an `mcp:` block. |
+| `MCP_RESOURCE_URL` | `http://localhost:<mcp.port>/mcp` | Public URL of the MCP endpoint. Only with an `mcp:` block and a `trust: idp` provider. |
 | `VITE_API_BASE_URL` | `http://localhost:<port>/api/v1` | API base URL baked into the built frontend. |
 | `BACKEND_URL` | `http://app:<port>` | Upstream the frontend's nginx proxies to (set by the container entrypoint). |
 | `JWT_SECRET` | *(deploy-time)* | App JWT signing secret. Referenced as a bare `${JWT_SECRET}`; generated at deploy time by Ansible (see below). |

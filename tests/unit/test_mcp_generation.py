@@ -107,6 +107,20 @@ def test_writes_server_bridge_and_requirements(tmp_path):
     assert "mcp>=2,<3" in (output / "requirements.txt").read_text().splitlines()
 
 
+@pytest.mark.parametrize(
+    ("block", "port"),
+    [("", 8001), ("mcp: {}", 8001), ("mcp: { port: 9300 }", 9300)],
+    ids=["no-block", "default-port", "declared-port"],
+)
+def test_server_binds_the_mcp_port_unless_overridden(tmp_path, block, port):
+    spec = tmp_path / "spec.yaml"
+    spec.write_text(f"{OPEN_SPEC.read_text()}\n{block}\n")
+
+    server = (_generate(spec, tmp_path / "mcp") / "server.py").read_text()
+
+    assert f'MCP_PORT = int(os.environ.get("MCP_PORT", "{port}"))' in server
+
+
 def test_idp_spec_ships_a_copy_of_the_backend_idp_verifier(tmp_path):
     output = _generate(IDP_SPEC, tmp_path / "mcp")
 

@@ -271,6 +271,13 @@ Every key a `version: "0.2"` spec accepts. `<name>` stands for a name you choose
 | `deploy.systemd.user` | string | [configuration/deploy](configuration/deploy.md) |
 | `deploy.systemd.restart` | string | [configuration/deploy](configuration/deploy.md) |
 
+## MCP
+
+| Key | Type | Reference |
+|-----|------|-----------|
+| `mcp` | object | [MCP server](/docs/v0.3/mcp-server) |
+| `mcp.port` | integer | [MCP server](/docs/v0.3/mcp-server) |
+
 ## Session
 
 | Key | Type | Reference |

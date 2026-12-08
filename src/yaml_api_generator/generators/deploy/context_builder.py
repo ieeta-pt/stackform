@@ -63,6 +63,8 @@ def build_deploy_context(
             app_environment=app_environment,
             secret_env_names=secret_env_names,
             app_volumes=tuple(fd.volume for fd in file_deployments if fd.volume),
+            mcp_port=ir.mcp.port if ir.mcp else None,
+            has_idp_auth=context.auth.has_idp_auth,
         )
 
     if deploy.runtime == "systemd":

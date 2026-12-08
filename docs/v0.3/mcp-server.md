@@ -1,17 +1,28 @@
 ---
 title: MCP server
-description: "`stackform build spec.yaml mcp` generates a Model Context Protocol server that serves every route of the generated REST API as a tool."
+description: "A root `mcp:` block makes `stackform build` generate a Model Context Protocol server that serves every route of the generated REST API as a tool."
 ---
 
 # MCP server
 
-`stackform build spec.yaml mcp` writes a [Model Context Protocol](https://modelcontextprotocol.io)
-server into `<output>/mcp`. It lets an MCP client, such as an AI assistant, call
-the generated REST API through tools. The server holds no data and no business
-rules of its own: each tool call becomes one HTTP request to the running API,
-which still enforces every access rule. The spec needs no extra keys.
+A root `mcp:` block makes `stackform build` (with `all`) write a
+[Model Context Protocol](https://modelcontextprotocol.io) server into
+`<output>/mcp`. It lets an MCP client, such as an AI assistant, call the
+generated REST API through tools. The server holds no data and no business rules
+of its own: each tool call becomes one HTTP request to the running API, which
+still enforces every access rule.
 
-`mcp` is not part of `all`; build it on its own.
+```yaml
+mcp:
+  port: 8001   # optional; default: api.port + 1
+```
+
+`mcp: {}` turns the server on with the default port. `stackform build spec.yaml mcp`
+builds the server on its own, with or without the block.
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `port` | integer (1-65535) | `api.port + 1` | Port the server binds to unless `MCP_PORT` overrides it. |
 
 ## Tools
 
@@ -58,8 +69,7 @@ can react to it.
 ## Running
 
 ```bash
-stackform build myapp.yaml backend
-stackform build myapp.yaml mcp
+stackform build myapp.yaml
 pip install -r target/mcp/requirements.txt
 python target/mcp/server.py
 ```
@@ -72,8 +82,24 @@ balancer. Point the MCP client at `http://<MCP_HOST>:<MCP_PORT>/mcp`.
 |----------|---------|-------------|
 | `API_URL` | `http://localhost:<api.port>` | Origin of the generated REST API. Tool paths already include `api.basePath` and `api.version`. |
 | `MCP_HOST` | `127.0.0.1` | Host the server binds to. With a loopback host, the server also rejects requests whose `Host` header is not loopback (DNS-rebinding protection). |
-| `MCP_PORT` | `api.port + 1` | Port the server binds to. |
+| `MCP_PORT` | `mcp.port` | Port the server binds to. |
 | `MCP_RESOURCE_URL` | `http://<MCP_HOST>:<MCP_PORT>/mcp` | `trust: idp` specs only. The public URL of the MCP endpoint, as clients reach it. |
+
+### Docker deploy
+
+With an `mcp:` block and `deploy.runtime: docker`, the deploy bundle adds
+`mcp/Dockerfile` and an `mcp` service to `docker-compose.yml`, so
+`docker compose up` starts the server next to the API. The service sets:
+
+| Variable | Compose value |
+|----------|---------------|
+| `API_URL` | `${API_URL:-http://app:<deploy.port>}` |
+| `MCP_HOST` | `0.0.0.0` |
+| `MCP_PORT` | `${MCP_PORT:-<mcp.port>}`, also published on the host |
+| `MCP_RESOURCE_URL` | `${MCP_RESOURCE_URL:-http://localhost:<mcp.port>/mcp}`, `trust: idp` specs only |
+
+Override `MCP_RESOURCE_URL` with the public URL once the server sits behind a
+domain or proxy.
 
 ## Authentication
 

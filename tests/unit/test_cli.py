@@ -68,11 +68,16 @@ def test_compile_target_raw(tmp_path):
     assert (tmp_path / "out" / "backend" / "app.py").exists()
 
 
-@pytest.mark.parametrize(("what", "generated"), [("mcp", True), ("all", False)])
-def test_mcp_server_is_built_only_when_asked_for(tmp_path, what, generated):
+@pytest.mark.parametrize(
+    ("block", "what", "generated"),
+    [("", "mcp", True), ("", "all", False), ("mcp: {}", "all", True)],
+    ids=["asked-for", "all-without-block", "all-with-block"],
+)
+def test_mcp_server_is_built_when_asked_for_or_declared(tmp_path, block, what, generated):
+    spec = write_spec(tmp_path, f"{(VALID_DIR / 'basic-crud.yaml').read_text()}\n{block}\n")
     output = tmp_path / "out"
 
-    result = CliRunner().invoke(cli, ["build", str(VALID_DIR / "basic-crud.yaml"), what, "--output", str(output)])
+    result = CliRunner().invoke(cli, ["build", str(spec), what, "--output", str(output)])
 
     assert result.exit_code == 0, result.output
     assert ("MCP server generated" in result.output) is generated

@@ -35,6 +35,23 @@ services:
       {% endfor %}
     {% endif %}
 
+  {% if ctx.mcp_port %}
+  mcp:
+    build: ./mcp
+    environment:
+      - API_URL=${API_URL:-http://app:{{ ctx.port }}}
+      - MCP_HOST=0.0.0.0
+      - MCP_PORT=${MCP_PORT:-{{ ctx.mcp_port }}}
+      {% if ctx.has_idp_auth %}
+      - MCP_RESOURCE_URL=${MCP_RESOURCE_URL:-http://localhost:{{ ctx.mcp_port }}/mcp}
+      {% endif %}
+    ports:
+      - "${MCP_PORT:-{{ ctx.mcp_port }}}:${MCP_PORT:-{{ ctx.mcp_port }}}"
+    depends_on:
+      - app
+    restart: unless-stopped
+  {% endif %}
+
   {% for ds in local_datastores %}
   {{ ds.service }}:
     image: {{ ds.image }}

@@ -20,11 +20,11 @@ stackform build <file.yaml> [all|backend|frontend|deploy|mcp] [options]
 
 The `[what]` positional selects which outputs to generate:
 
-- `all` builds the backend, and additionally the frontend if the spec has a `ui:` block and the deploy artifacts if it has a `deploy:` block. Missing optional blocks are skipped silently.
+- `all` builds the backend, and additionally the frontend if the spec has a `ui:` block, the deploy artifacts if it has a `deploy:` block and the MCP server if it has an `mcp:` block. Missing optional blocks are skipped silently.
 - `backend` builds only the backend.
 - `frontend` builds only the frontend. Fails if there is no `ui:` block, or if `ui.frontend.pack` is unset.
 - `deploy` builds only the deployment artifacts. Fails if there is no `deploy:` block.
-- `mcp` builds only the [MCP server](/docs/v0.3/mcp-server), which serves each API route as a tool. `all` never includes it.
+- `mcp` builds only the [MCP server](/docs/v0.3/mcp-server), which serves each API route as a tool. It does not need an `mcp:` block.
 
 ## Options
 
@@ -43,7 +43,7 @@ Where files land depends on the `[what]` positional:
 - `frontend` as part of `all` is written to `<output>/frontend`.
 - `frontend` built on its own writes to `-o`, then `ui.frontend.output`, then `./frontend` in precedence order.
 - `deploy` artifacts are written directly into `<output>` (no nested subdirectory).
-- `mcp` is written to `<output>/mcp`.
+- `mcp` (and the MCP part of `all`) is written to `<output>/mcp`.
 
 ## Backend targets
 

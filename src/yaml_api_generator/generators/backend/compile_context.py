@@ -371,6 +371,11 @@ class IdpProviderDescriptor:
     issuer: str | None = None
     audiences: tuple[str, ...] = ()
 
+    @property
+    def authorization_server(self) -> str:
+        """The issuer; OIDC discovery serves its document right under it."""
+        return self.issuer or self.discovery_url.removesuffix("/.well-known/openid-configuration")
+
 
 @dataclass(frozen=True)
 class AuthConfig:

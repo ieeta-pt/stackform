@@ -163,6 +163,17 @@ JWT_SECRET=$(openssl rand -hex 32) \
 stackform run myapp.yaml --host 0.0.0.0 -p 8000
 ```
 
+### Generated MCP server (`stackform build ... mcp`)
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `API_URL` | `http://localhost:<api.port>` | Origin of the generated REST API the tools call. |
+| `MCP_HOST` | `127.0.0.1` | Host the generated `server.py` binds to. |
+| `MCP_PORT` | `api.port + 1` | Port the generated `server.py` binds to. |
+| `MCP_RESOURCE_URL` | `http://<MCP_HOST>:<MCP_PORT>/mcp` | Public URL of the MCP endpoint; IdP tokens must name it in `aud`. Present only for specs with a `trust: idp` provider. |
+
+See [MCP server](/docs/v0.3/mcp-server) for how each one is used.
+
 ### Docker deploy (`stackform build ... deploy`)
 
 The generated `docker-compose.yml` exposes these for `docker compose`:

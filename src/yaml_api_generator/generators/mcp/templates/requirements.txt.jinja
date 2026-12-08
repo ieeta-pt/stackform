@@ -1,0 +1,8 @@
+mcp>=2,<3
+httpx
+jsonschema
+uvicorn
+{% if ctx.auth.has_idp_auth %}
+starlette
+pyjwt[crypto]
+{% endif %}

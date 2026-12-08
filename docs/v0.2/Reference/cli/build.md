@@ -1,14 +1,14 @@
 ---
 title: "`stackform build`"
-description: Builds a standalone project from a YAML spec -- backend (FastAPI, DRF, or raw ASGI), React frontend, deployment artifacts, or all three.
+description: Builds a standalone project from a YAML spec -- backend (FastAPI, DRF, or raw ASGI), React frontend, deployment artifacts, all three, or an MCP server.
 ---
 
-Builds a standalone project from a YAML spec. A single invocation can produce the backend, the React frontend, the deployment artifacts, or all three at once.
+Builds a standalone project from a YAML spec. A single invocation can produce the backend, the React frontend, the deployment artifacts, or all three at once. It can also produce an MCP server for the generated API.
 
 ## Usage
 
 ```bash
-stackform build <file.yaml> [all|backend|frontend|deploy] [options]
+stackform build <file.yaml> [all|backend|frontend|deploy|mcp] [options]
 ```
 
 ## Arguments
@@ -16,7 +16,7 @@ stackform build <file.yaml> [all|backend|frontend|deploy] [options]
 | Argument | Default | Description |
 |----------|---------|-------------|
 | `<file.yaml>` | -- | Path to the YAML spec file. Required; must exist. |
-| `[what]` | `all` | What to build: `all`, `backend`, `frontend`, or `deploy`. |
+| `[what]` | `all` | What to build: `all`, `backend`, `frontend`, `deploy`, or `mcp`. |
 
 The `[what]` positional selects which outputs to generate:
 
@@ -24,6 +24,7 @@ The `[what]` positional selects which outputs to generate:
 - `backend` builds only the backend.
 - `frontend` builds only the frontend. Fails if there is no `ui:` block, or if `ui.frontend.pack` is unset.
 - `deploy` builds only the deployment artifacts. Fails if there is no `deploy:` block.
+- `mcp` builds only the [MCP server](/docs/v0.3/mcp-server), which serves each API route as a tool. `all` never includes it.
 
 ## Options
 
@@ -42,6 +43,7 @@ Where files land depends on the `[what]` positional:
 - `frontend` as part of `all` is written to `<output>/frontend`.
 - `frontend` built on its own writes to `-o`, then `ui.frontend.output`, then `./frontend` in precedence order.
 - `deploy` artifacts are written directly into `<output>` (no nested subdirectory).
+- `mcp` is written to `<output>/mcp`.
 
 ## Backend targets
 
@@ -106,6 +108,9 @@ stackform build myapp.yaml frontend -o ./web
 
 # Deployment artifacts only
 stackform build myapp.yaml deploy -o ./deploy
+
+# MCP server for the generated API, written to ./target/mcp
+stackform build myapp.yaml mcp
 
 # Validate against an explicit schema, JSON error output
 stackform build myapp.yaml -s ./custom-schema.json --json

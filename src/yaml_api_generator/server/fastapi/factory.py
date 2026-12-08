@@ -144,7 +144,7 @@ def register_fastapi_routes(
         pipeline = pipeline_builder.build_for_route(route)
         pipelines[(route.method, route.path)] = pipeline
 
-        body_model = _route_body_model(ctx, route)
+        body_model = route_body_model(ctx, route)
 
         record_files = files.get(route.collection)
         if (
@@ -192,7 +192,7 @@ def register_fastapi_routes(
     return pipelines
 
 
-def _route_body_model(ctx: RuntimeContext, route: RuntimeRouteDescriptor) -> type[BaseModel] | None:
+def route_body_model(ctx: RuntimeContext, route: RuntimeRouteDescriptor) -> type[BaseModel] | None:
     """The documented body: the DTO a request binding names, else the record payload of a generated operation."""
     if route.body_dto is not None:
         return dto_pydantic_model(route.body_dto, route.operation)

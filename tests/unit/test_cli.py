@@ -68,6 +68,17 @@ def test_compile_target_raw(tmp_path):
     assert (tmp_path / "out" / "backend" / "app.py").exists()
 
 
+@pytest.mark.parametrize(("what", "generated"), [("mcp", True), ("all", False)])
+def test_mcp_server_is_built_only_when_asked_for(tmp_path, what, generated):
+    output = tmp_path / "out"
+
+    result = CliRunner().invoke(cli, ["build", str(VALID_DIR / "basic-crud.yaml"), what, "--output", str(output)])
+
+    assert result.exit_code == 0, result.output
+    assert ("MCP server generated" in result.output) is generated
+    assert (output / "mcp" / "server.py").exists() is generated
+
+
 def test_compile_invalid_yaml_errors_json_stderr_exit1(tmp_path):
     runner = CliRunner()
     output = str(tmp_path / "out")

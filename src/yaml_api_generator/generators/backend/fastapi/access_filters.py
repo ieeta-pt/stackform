@@ -13,6 +13,7 @@ from yaml_api_generator.ir.when import (
     In,
     IsNotNull,
     IsNull,
+    Member,
     Not,
     NotEquals,
     NotIn,
@@ -53,6 +54,7 @@ class _RuleCompiler:
             Not: lambda expr: f"negate({self.compile(expr.operand)})",
             In: lambda expr: f"one_of({self._operand(expr.left)}, {tuple(expr.values)!r})",
             NotIn: lambda expr: f"negate(one_of({self._operand(expr.left)}, {tuple(expr.values)!r}))",
+            Member: lambda expr: f"member_of({self._operand(expr.left)}, {self._operand(expr.right)})",
             IsNull: lambda expr: self._is_null(expr.operand),
             IsNotNull: lambda expr: f"negate({self._is_null(expr.operand)})",
         }

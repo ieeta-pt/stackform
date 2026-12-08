@@ -386,9 +386,25 @@ returns 403. When no rule matches, an anonymous caller gets 401 and a signed-in
 one gets 403. A non-public route answers 401 to a request whose token or
 password does not authenticate.
 
-To require a role together with a condition, keep the role in an `enum` field
-of the identity record named by `entities.<entity>.auth.roles` and test it in
-`when:`, for example `principal.record.role in ['editor', 'admin']`.
+To require a role together with a condition, test membership in the roles the
+bound identity holds, for example `'org-admin' in user.roles` for a rule that
+binds `user: identity:user`:
+
+```yaml
+access:
+  - given:
+      user: identity:user
+      target: reports
+    when:
+      - "'org-admin' in user.roles"
+      - target.organizationId equals user.record.organizationId
+```
+
+`<identity>.roles` is a list, so `in` tests membership in it; a scalar stored
+field such as `user.record.role` is compared with a literal list instead, as in
+`user.record.role in ['editor', 'admin']`. `in` and `not in` accept a literal
+list or a list-valued field on their right side. A list field of the listed
+record filters rows on Mongo; SQL datastores reject such a list route.
 
 `reason:` supplies the safe 403 detail; see
 [Explainable access denials](access-reason.md). To fix the value of
@@ -646,7 +662,7 @@ fields hold upload metadata, so they cannot be compared in `when:` or `where`.
 | `WHEN_EXPR_INVALID` | A `when:` expression is empty or has trailing tokens. |
 | `WHEN_OPERAND_MISSING` | An operator has no following operand. |
 | `WHEN_OPERAND_INVALID` | An operand is not a field reference or supported literal. |
-| `WHEN_LIST_INVALID` | An `in`/`not in` list is malformed. |
+| `WHEN_LIST_INVALID` | `in`/`not in` is followed by neither a `[...]` list nor a field reference, or the list is malformed. |
 | `UNDEFINED_SYMBOL` | A `$` or `when:` root is absent from its exact v0.3 scope. |
 
 `PUBLIC_ROUTE` is a warning, not a fatal error.

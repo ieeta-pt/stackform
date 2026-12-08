@@ -10,6 +10,7 @@ from ..ir import (
     In,
     IsNotNull,
     IsNull,
+    Member,
     Not,
     NotEquals,
     NotIn,
@@ -60,6 +61,11 @@ def _tokenize(raw: str) -> list[tuple[str, str]]:
             continue
         tokens.append((kind, m.group()))
     return tokens
+
+
+def _field_ref(lexeme: str) -> FieldRef:
+    root, *path = lexeme.split(".")
+    return FieldRef(root=root, path=tuple(path))
 
 
 class _Parser:
@@ -174,19 +180,9 @@ class _Parser:
                 return None
             return NotEquals(left=lhs, right=rhs)
 
-        if tok[0] == "IN":
+        if tok[0] in ("IN", "NOT_IN"):
             self._consume()
-            values = self._parse_list()
-            if values is None:
-                return None
-            return In(left=lhs, values=tuple(values))
-
-        if tok[0] == "NOT_IN":
-            self._consume()
-            values = self._parse_list()
-            if values is None:
-                return None
-            return NotIn(left=lhs, values=tuple(values))
+            return self._parse_membership(lhs, negated=tok[0] == "NOT_IN")
 
         if tok[0] == "IS_NULL":
             self._consume()
@@ -198,12 +194,24 @@ class _Parser:
 
         return lhs
 
+    def _parse_membership(self, lhs: WhenExpr, negated: bool) -> WhenExpr | None:
+        tok = self._peek()
+        if tok is not None and tok[0] == "FIELDREF":
+            self._consume()
+            member = Member(left=lhs, right=_field_ref(tok[1]))
+            return Not(operand=member) if negated else member
+
+        values = self._parse_list()
+        if values is None:
+            return None
+        return (NotIn if negated else In)(left=lhs, values=tuple(values))
+
     def _parse_list(self) -> list[Any] | None:
         tok = self._peek()
         if tok is None or tok[0] != "LBRACKET":
             self.errors.append(ConfigError(
                 code="WHEN_LIST_INVALID",
-                message="Expected '[' for list literal in 'in'/'not in' expression",
+                message="Expected '[' for a list literal or a field reference after 'in'/'not in'",
                 path=self._path,
             ))
             return None
@@ -252,8 +260,7 @@ class _Parser:
 
         if tok[0] == "FIELDREF":
             self._consume()
-            parts = tok[1].split(".")
-            return FieldRef(root=parts[0], path=tuple(parts[1:]))
+            return _field_ref(tok[1])
 
         if tok[0] == "STRING":
             self._consume()

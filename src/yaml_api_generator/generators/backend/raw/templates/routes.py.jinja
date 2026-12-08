@@ -23,7 +23,7 @@ from pagination import build_response, map_request
 from dependencies.auth import resolve_principal
 {% endif %}
 import validation
-from access import EVERY_ROW, AccessDenied, Decision, Field, all_of, conjoin, constant, decide, disjoin, equals, has_path, held_roles, is_null, matching, negate, one_of, row_filter, value_at
+from access import EVERY_ROW, AccessDenied, Decision, Field, all_of, conjoin, constant, decide, disjoin, equals, has_path, held_roles, is_null, matching, member_of, negate, one_of, row_filter, value_at
 
 
 ROLE_HIERARCHIES = {{ auth.role_hierarchies | role_hierarchies_py }}

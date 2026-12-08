@@ -1,7 +1,7 @@
 {% from "handler_call.jinja" import run_operation %}
 from typing import Any
 
-from access import AccessDenied, Decision, all_of, conjoin, constant, decide, disjoin, equals, has_path, held_roles, is_null, negate, one_of, value_at
+from access import AccessDenied, Decision, all_of, conjoin, constant, decide, disjoin, equals, has_path, held_roles, is_null, member_of, negate, one_of, value_at
 from handler_requests import HandlerRequest, invoke
 from service_inputs import prepare_service_inputs, resolve_access_bind
 {% if routes | selectattr("typed_body_model") | list %}

@@ -49,7 +49,7 @@ from api.authentication.mongodb import get_database
 {% set needs_auth = routes | selectattr("needs_auth") | list %}
 {% if needs_auth %}
 from api.authentication.auth import ROLE_HIERARCHIES, resolve_principal, _principal_has_role
-from api.access import AccessDenied, Decision, Field, all_of, conjoin, constant, decide, disjoin, equals, has_path, held_roles, is_null, matching, negate, one_of, row_filter, value_at
+from api.access import AccessDenied, Decision, Field, all_of, conjoin, constant, decide, disjoin, equals, has_path, held_roles, is_null, matching, member_of, negate, one_of, row_filter, value_at
 {% elif crud_routes | selectattr("operation", "equalto", "list") | selectattr("record_parent_params") | list %}
 from api.access import matching
 {% endif %}

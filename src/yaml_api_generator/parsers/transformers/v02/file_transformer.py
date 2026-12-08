@@ -29,6 +29,7 @@ from yaml_api_generator.ir.when import (
     Equals,
     FieldRef,
     In,
+    Member,
     Not,
     NotEquals,
     NotIn,
@@ -284,7 +285,7 @@ def _route_conflict(route: IRRoute, reason: str) -> ConfigError:
 
 def _compared_refs(expr: WhenExpr | None) -> Iterator[FieldRef]:
     match expr:
-        case Equals(left, right) | NotEquals(left, right):
+        case Equals(left, right) | NotEquals(left, right) | Member(left, right):
             yield from (ref for ref in (left, right) if isinstance(ref, FieldRef))
         case In(left, _) | NotIn(left, _) if isinstance(left, FieldRef):
             yield left

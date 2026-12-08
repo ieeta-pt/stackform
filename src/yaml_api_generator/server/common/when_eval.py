@@ -15,6 +15,7 @@ from yaml_api_generator.ir.when import (
     In,
     IsNotNull,
     IsNull,
+    Member,
     Not,
     NotEquals,
     NotIn,
@@ -33,6 +34,7 @@ from yaml_api_generator.runtime.access import (
     equals,
     has_path,
     is_null,
+    member_of,
     negate,
     one_of,
     value_at,
@@ -55,6 +57,7 @@ class _Evaluation:
             Not: lambda expr: negate(self.predicate(expr.operand)),
             In: lambda expr: one_of(self._operand(expr.left), expr.values),
             NotIn: lambda expr: negate(one_of(self._operand(expr.left), expr.values)),
+            Member: lambda expr: member_of(self._operand(expr.left), self._operand(expr.right)),
             IsNull: lambda expr: self._is_null(expr.operand),
             IsNotNull: lambda expr: negate(self._is_null(expr.operand)),
         }

@@ -28,6 +28,7 @@ from yaml_api_generator.ir import (
     IRIdentityBinding,
     IRPolicy,
     IRRequestBinding,
+    Member,
     Not,
     NotEquals,
     NotIn,
@@ -105,7 +106,7 @@ class PolicyExpander:
     ) -> tuple[WhenExpr, list[ConfigError]]:
         if isinstance(expr, PolicyRef):
             return self._expand_ref(expr, sink, path, stack)
-        if isinstance(expr, (Equals, NotEquals, And, Or)):
+        if isinstance(expr, (Equals, NotEquals, Member, And, Or)):
             left, left_errors = self._expand(expr.left, sink, path, stack)
             right, right_errors = self._expand(expr.right, sink, path, stack)
             return replace(expr, left=left, right=right), left_errors + right_errors

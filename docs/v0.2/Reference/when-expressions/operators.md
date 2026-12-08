@@ -43,20 +43,41 @@ when: document.status not equals 'archived'
 
 ### `in`
 
-Returns `true` if the left operand is a member of the right-hand list.
+Returns `true` if the left operand is a member of the right-hand list. The list is
+either a literal `['a', 'b']` or a field reference to a list-valued field, which
+holds when any of its values equals the left operand.
 
 ```yaml
 when: document.status in ['draft', 'published']
 when: principal.record.role in ['admin', 'moderator']
+when: "'org-admin' in user.roles"
+when: "'editor' in document.collaboratorRoles"
 ```
+
+`user.roles` is the list of roles the identity bound as `user` holds, so a rule
+can require a role together with other conditions:
+
+```yaml
+when:
+  - "'org-admin' in user.roles"
+  - target.organizationId equals user.record.organizationId
+```
+
+Quote a condition that starts with a string literal so YAML does not read it as a
+quoted scalar. When the list is a field of the caller, the condition is constant per
+request. When it is a field of the listed record, a list route filters rows with a
+Mongo array match; SQL datastores cannot filter on it and reject the route's list
+request. A condition cannot test one record field against another record field.
 
 ### `not in`
 
-Returns `true` if the left operand is not a member of the right-hand list.
+Returns `true` if the left operand is not a member of the right-hand list or list
+field.
 
 ```yaml
 when: document.status not in ['deleted', 'archived']
 when: principal.record.plan not in ['free']
+when: "'suspended' not in user.roles"
 ```
 
 ## Null Tests
@@ -168,6 +189,7 @@ form here and do not work.
 | Field reference | `document.ownerId` | `principal.sub equals document.ownerId` |
 | String literal | `'admin'` | `document.status equals 'published'` |
 | List of strings | `['a', 'b']` | `principal.record.role in ['admin', 'moderator']` |
+| List field (right of `in` only) | `user.roles` | `'org-admin' in user.roles` |
 
 ## Edge Cases
 

@@ -158,6 +158,23 @@ class FieldIn(Predicate):
 
 
 @dataclass(frozen=True)
+class FieldHas(Predicate):
+    """Rows whose list field holds ``value``; a scalar field counts as a list of one."""
+
+    field: Field
+    value: Any
+
+    def matches(self, row: dict[str, Any]) -> bool:
+        return any(values_equal(self.value, member) for member in members(self.field.value(row)))
+
+    def mongo(self) -> dict[str, Any]:
+        return {self.field.name: self.value}
+
+    def sql(self, table: Any) -> Any:
+        raise ValueError(f"Row filters on SQL tables cannot test membership in the list field '{self.field.name}'")
+
+
+@dataclass(frozen=True)
 class Negation(Predicate):
     operand: Predicate
 
@@ -238,6 +255,23 @@ def one_of(operand: Any, values: tuple[Any, ...]) -> Predicate:
     if isinstance(operand, Field):
         return FieldIn(operand, tuple(values))
     return constant(any(values_equal(operand, value) for value in values))
+
+
+def members(collection: Any) -> tuple[Any, ...]:
+    """The values a list-valued operand holds: none when absent, one when a bare string."""
+    return (collection,) if isinstance(collection, str) else tuple(collection or ())
+
+
+def member_of(operand: Any, collection: Any) -> Predicate:
+    """Whether ``operand`` is one of the values ``collection`` holds.
+
+    A record field on either side makes it a row predicate; both sides record fields is unsupported.
+    """
+    if isinstance(collection, Field):
+        if isinstance(operand, Field):
+            raise ValueError(f"Cannot test membership of '{operand.name}' in the list field '{collection.name}'")
+        return FieldHas(collection, operand)
+    return one_of(operand, members(collection))
 
 
 def is_null(operand: Any) -> Predicate:

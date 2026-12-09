@@ -19,7 +19,7 @@ from api.serializers._dto import {{ dto_imports | join(", ") }}
 from api.repositories.{{ where_collection }} import {{ where_collection | capitalize_collection }}Repository
 {% endfor %}
 {% if routes | selectattr("needs_auth") | list %}
-from api.access import AccessDenied, Decision, all_of, conjoin, constant, decide, disjoin, equals, has_path, is_null, negate, one_of, value_at
+from api.access import AccessDenied, Decision, all_of, conjoin, constant, decide, disjoin, equals, has_path, is_null, member_of, negate, one_of, value_at
 from api.authentication.auth import _principal_has_role, resolve_principal
 from api.authentication.mongodb import get_database
 {% endif %}

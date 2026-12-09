@@ -65,6 +65,14 @@ class NotIn(WhenExpr):
 
 
 @dataclass(frozen=True)
+class Member(WhenExpr):
+    """``left`` is one of the values ``right``, a list-valued field, holds."""
+
+    left: WhenExpr
+    right: FieldRef
+
+
+@dataclass(frozen=True)
 class IsNull(WhenExpr):
     operand: WhenExpr
 
@@ -86,7 +94,7 @@ def needs_document(expr: WhenExpr) -> bool:
         return expr.root == "document"
     if isinstance(expr, StringLiteral):
         return False
-    if isinstance(expr, (Equals, NotEquals, And, Or)):
+    if isinstance(expr, (Equals, NotEquals, Member, And, Or)):
         return needs_document(expr.left) or needs_document(expr.right)
     if isinstance(expr, (In, NotIn)):
         return needs_document(expr.left)

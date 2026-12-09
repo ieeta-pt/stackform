@@ -11,12 +11,14 @@ from yaml_api_generator.server.common.when_eval import evaluate_when_with_symbol
 _PATH = "test"
 
 
-def _eval(expr_str: str, *, principal=None, document=None) -> bool:
+def _eval(expr_str: str, *, principal=None, document=None, user=None) -> bool:
     expr, errors = parse_when_expr(expr_str, _PATH)
     assert not errors
     symbols: dict[str, dict | None] = {}
     if principal is not None:
         symbols["principal"] = principal
+    if user is not None:
+        symbols["user"] = user
     if document is not None:
         symbols["document"] = document
     return evaluate_when_with_symbols(expr, symbols)
@@ -208,6 +210,49 @@ class TestIsNullOperators:
             principal={"record": {"role": "admin"}},
             document={"id": "doc-1"},
         ) is True
+
+
+class TestMembership:
+    def test_in_field_reference_parses_to_member_node(self):
+        from yaml_api_generator.ir.when import FieldRef, Member, StringLiteral
+        expr, errors = parse_when_expr("'org-admin' in user.roles", _PATH)
+        assert not errors
+        assert expr == Member(
+            left=StringLiteral(value="org-admin"), right=FieldRef(root="user", path=("roles",))
+        )
+
+    def test_not_in_field_reference_negates_member(self):
+        from yaml_api_generator.ir.when import Member, Not
+        expr, errors = parse_when_expr("'org-admin' not in user.roles", _PATH)
+        assert not errors
+        assert isinstance(expr, Not) and isinstance(expr.operand, Member)
+
+    def test_literal_list_form_is_unchanged(self):
+        from yaml_api_generator.ir.when import In
+        expr, errors = parse_when_expr("user.record.role in ['a', 'b']", _PATH)
+        assert not errors
+        assert isinstance(expr, In) and expr.values == ("a", "b")
+
+    def test_in_requires_list_or_field_reference(self):
+        _, errors = parse_when_expr("'org-admin' in 'roles'", _PATH)
+        assert errors and errors[0].code == "WHEN_LIST_INVALID"
+
+    @pytest.mark.parametrize(
+        ("roles", "expected"),
+        [(["offline_access", "org-admin"], True), (["offline_access"], False), ([], False), (None, False), ("org-admin", True)],
+    )
+    def test_membership_in_held_roles(self, roles, expected):
+        assert _eval("'org-admin' in user.roles", user={"roles": roles}) is expected
+
+    def test_membership_combines_with_other_conditions(self):
+        expression = "'org-admin' in user.roles and document.organizationId equals user.record.organizationId"
+        user = {"roles": ["org-admin"], "record": {"organizationId": "o1"}}
+        assert _eval(expression, user=user, document={"organizationId": "o1"}) is True
+        assert _eval(expression, user=user, document={"organizationId": "o2"}) is False
+        assert _eval(expression, user={**user, "roles": []}, document={"organizationId": "o1"}) is False
+
+    def test_not_in_holds_without_the_role(self):
+        assert _eval("'org-admin' not in user.roles", user={"roles": ["viewer"]}) is True
 
 
 class TestParseDocumentBinding:

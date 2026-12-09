@@ -202,7 +202,7 @@ create a membership with `role: admin`".
 Operands are either field references (as above) or single-quoted string literals:
 
 - **String literals:** Single quotes only: `'admin'`, `'active'`. Double quotes are not supported and cause a parse error.
-- **List literals:** `['admin', 'moderator']` for use with `in` / `not in`.
+- **List literals:** `['admin', 'moderator']` for use with `in` / `not in`. A list-valued field reference such as `principal.roles` may stand in for the literal: `'admin' in principal.roles`.
 
 There are no numeric or boolean literals. Compare against single-quoted strings instead (for example, `document.status equals 'published'`, not `document.published equals true`).
 
@@ -214,7 +214,7 @@ See [operators](./operators.md) for the complete reference.
 |----------|---------|
 | `equals` | `principal.sub equals document.ownerId` |
 | `not equals` | `document.status not equals 'archived'` |
-| `in` | `principal.record.role in ['admin', 'moderator']` |
+| `in` | `principal.record.role in ['admin', 'moderator']`, `'org-admin' in principal.roles` |
 | `not in` | `document.status not in ['deleted', 'archived']` |
 | `and` | `A and B` |
 | `or` | `A or B` |
@@ -291,7 +291,7 @@ Non-owners are denied. The owner falls through to the trailing `then: allow`.
 | `WHEN_EXPR_INVALID` | Empty expression or an unexpected token after a complete expression. |
 | `WHEN_OPERAND_MISSING` | An operator with no following operand. |
 | `WHEN_OPERAND_INVALID` | An operand that is neither a field reference nor a single-quoted string. |
-| `WHEN_LIST_INVALID` | A malformed `[...]` list for `in` / `not in`. |
+| `WHEN_LIST_INVALID` | `in` / `not in` followed by neither a `[...]` list nor a field reference, or a malformed list. |
 | `WHEN_UNBOUND_SYMBOL` | A `when:` references a root symbol not declared in the rule's `given:`. |
 | `DOCUMENT_BINDING_INVALID` | A `given:` document binding that is not `<collection>` or `<collection> by <param>`. |
 | `ACCESS_UNKNOWN_ENTITY` | A `given:` `identity:<entity>` naming an entity that is not a `type: auth` entity. |

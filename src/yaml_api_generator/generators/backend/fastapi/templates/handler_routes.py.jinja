@@ -22,7 +22,7 @@ from dependencies.repositories import get_{{ where_collection }}_repository
 from dependencies.auth import {{ principal_dependencies | join(", ") }}
 {% endif %}
 {% if routes | selectattr("access_rules") | list %}
-from dependencies.access import AccessDenied, Decision, all_of, conjoin, constant, decide, disjoin, equals, has_path, is_null, negate, one_of, value_at
+from dependencies.access import AccessDenied, Decision, all_of, conjoin, constant, decide, disjoin, equals, has_path, is_null, member_of, negate, one_of, value_at
 from dependencies.authorization import _principal_has_role
 {% endif %}
 

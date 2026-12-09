@@ -55,7 +55,7 @@ from dependencies.authorization import ROLE_HIERARCHIES
 {% endif %}
 {% set scoped_lists = crud_routes | selectattr("operation", "equalto", "list") | selectattr("record_parent_params") | list %}
 {% if auth.enabled and routes | selectattr("access_rules") | list %}
-from dependencies.access import AccessDenied, Decision, Field, all_of, conjoin, constant, decide, disjoin, equals, has_path, is_null, matching, negate, one_of, row_filter, value_at
+from dependencies.access import AccessDenied, Decision, Field, all_of, conjoin, constant, decide, disjoin, equals, has_path, is_null, matching, member_of, negate, one_of, row_filter, value_at
 from dependencies.authorization import _principal_has_role
 {% elif scoped_lists %}
 from dependencies.access import matching

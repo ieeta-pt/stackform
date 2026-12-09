@@ -320,6 +320,21 @@ access:
 strings. Stored principal fields are read through `principal.record.<field>`; bare
 `principal` resolves to the principal's subject id (`sub`).
 
+The right side may also be a list-valued field. The identity's held roles are a
+list, so `'org-admin' in principal.roles` requires that role together with any
+other condition (a scalar stored field such as `principal.record.role` takes a
+literal list instead):
+
+```yaml
+access:
+  - given:
+      principal: identity:user
+      target: reports
+    when:
+      - "'org-admin' in principal.roles"
+      - target.organizationId equals principal.record.organizationId
+```
+
 ### Multiple auth entities
 
 When multiple auth entities exist (for example `user` and `apiClient`), the entity

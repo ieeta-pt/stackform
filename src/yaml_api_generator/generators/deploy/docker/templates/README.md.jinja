@@ -46,6 +46,9 @@ docker compose up -d
 
 This will start:
 - Backend API on port {{ ctx.port }}
+{% if ctx.mcp_port %}
+- MCP server on port {{ ctx.mcp_port }}
+{% endif %}
 {% if ctx.has_frontend %}
 - Frontend on port 3000
 {% endif %}
@@ -70,6 +73,13 @@ docker compose logs -f
   - Auth: Enabled
   {% endif %}
 
+{% if ctx.mcp_port %}
+- **mcp**: [MCP server](https://modelcontextprotocol.io) serving every API route as a tool
+  - Port: {{ ctx.mcp_port }}
+  - Endpoint: `http://localhost:{{ ctx.mcp_port }}/mcp`
+  - Built from: `mcp/`
+
+{% endif %}
 {% if ctx.has_frontend %}
 - **frontend**: Frontend web application (React + Nginx)
   - Port: 3000

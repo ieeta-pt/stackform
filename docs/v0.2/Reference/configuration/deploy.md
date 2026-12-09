@@ -34,7 +34,7 @@ deploy:
 
 Type: `docker` or `systemd`. Required.
 
-- `docker`: a `docker-compose.yml` with the `app` service, one service per local datastore, a `frontend` service when the spec has a `ui:` block, and the extra `services`; plus `backend/Dockerfile`, `.env.example` and Ansible roles that install Docker and start the stack.
+- `docker`: a `docker-compose.yml` with the `app` service, an `mcp` service running the [MCP server](/docs/v0.3/mcp-server) when the spec has an `mcp:` block, one service per local datastore, a `frontend` service when the spec has a `ui:` block, and the extra `services`; plus `backend/Dockerfile`, `mcp/Dockerfile` with the `mcp` service, `.env.example` and Ansible roles that install Docker and start the stack.
 - `systemd`: an `app.service` unit that runs the backend with uvicorn from `/opt/<name>`, plus Ansible roles that install Python and, for a local MongoDB datastore, MongoDB.
 
 ### `name`

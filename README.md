@@ -46,12 +46,13 @@ Generate a full project (backend, frontend, and deploy artifacts):
 stackform build spec.yaml --output ./target
 ```
 
-The positional `what` argument selects what to build — `all` (default), `backend`, `frontend`, or `deploy`. With `all`, the frontend is built when the spec has a `ui:` block and deploy artifacts when it has a `deploy:` block.
+The positional `what` argument selects what to build — `all` (default), `backend`, `frontend`, `deploy`, or `mcp`. With `all`, the frontend is built when the spec has a `ui:` block, deploy artifacts when it has a `deploy:` block, and the MCP server when it has an `mcp:` block.
 
 Outputs:
 
 - `target/backend/` — standalone FastAPI project
 - `target/frontend/` — React app (only if the spec has a `ui` block)
+- `target/mcp/` — MCP server that serves every API route as a tool (only if the spec has an `mcp` block)
 
 Options:
 

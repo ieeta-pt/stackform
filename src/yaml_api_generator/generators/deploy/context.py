@@ -51,6 +51,8 @@ class DockerDeployContext(DeployContext):
     app_environment: tuple[str, ...] = field(default_factory=tuple)
     secret_env_names: tuple[str, ...] = field(default_factory=tuple)
     app_volumes: tuple[DeployVolume, ...] = field(default_factory=tuple)
+    mcp_port: int | None = None
+    has_idp_auth: bool = False
 
 
 @dataclass(frozen=True)

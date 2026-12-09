@@ -121,6 +121,10 @@ REJECTED = {
     "deploy-port-above-range": (
         ("0.2", "0.3"), ("deploy",), {"runtime": "docker", "port": 65536}, "greater than the maximum of 65535"
     ),
+    "mcp-unknown-key": (("0.2", "0.3"), ("mcp",), {"host": "0.0.0.0"}, "'host' was unexpected"),
+    "mcp-port-zero": (("0.2", "0.3"), ("mcp",), {"port": 0}, "less than the minimum of 1"),
+    "mcp-port-above-range": (("0.2", "0.3"), ("mcp",), {"port": 65536}, "greater than the maximum of 65535"),
+    "v01-mcp": (("0.1",), ("mcp",), {}, "'mcp' was unexpected"),
 }
 
 CASES = [

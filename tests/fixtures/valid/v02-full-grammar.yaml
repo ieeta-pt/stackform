@@ -6,6 +6,8 @@ api:
 mongo:
   uri: mongodb://localhost:27017
   database: grammar
+mcp:
+  port: 9001
 deploy:
   runtime: docker
   include: ["static/**"]

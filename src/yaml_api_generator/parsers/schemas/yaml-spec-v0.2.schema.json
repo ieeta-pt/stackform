@@ -191,6 +191,9 @@
     "deploy": {
       "$ref": "#/$defs/DeployConfig"
     },
+    "mcp": {
+      "$ref": "#/$defs/McpConfig"
+    },
     "session": {
       "$ref": "#/$defs/SessionConfig"
     }
@@ -1348,6 +1351,17 @@
         },
         "reason": {
           "type": "string"
+        }
+      }
+    },
+    "McpConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
         }
       }
     },

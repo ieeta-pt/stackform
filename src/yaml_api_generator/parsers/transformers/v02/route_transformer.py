@@ -12,6 +12,7 @@ from yaml_api_generator.ir import (
     IRDeploy,
     IRDeployDocker,
     IRDeploySystemd,
+    IRMcp,
     IRMongo,
     IRProvider,
     IRRepository,
@@ -360,6 +361,10 @@ class RouteTransformer:
             uri=mongo_data.get("uri", "mongodb://localhost:27017"),
             database=mongo_data.get("database", "yaml_api"),
         )
+
+    def build_mcp(self, mcp_data: dict[str, Any] | None, api: IRApi) -> IRMcp | None:
+        """Build the MCP server IR; a spec without an ``mcp:`` block has none."""
+        return None if mcp_data is None else IRMcp.for_api(api, mcp_data.get("port"))
 
     def build_deploy(
         self,

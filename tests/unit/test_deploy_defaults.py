@@ -30,6 +30,7 @@ controllers:
     base_path: /posts
     routes:
       list: {{ service: posts, method: GET, path: "", access: public }}
+{mcp}
 deploy:
   runtime: {runtime}
   {deploy}
@@ -43,12 +44,16 @@ _VERSIONS = pytest.mark.parametrize("version", ["0.2", "0.3"])
 _TARGETS = pytest.mark.parametrize("target", ["fastapi", "raw", "drf"])
 
 
-def _spec(tmp_path, version: str, store: str, api: str = "", deploy: str = "", runtime: str = "docker"):
-    return write_spec(tmp_path, _SPEC.format(version=version, api=api, store=store, deploy=deploy, runtime=runtime))
+def _spec(
+    tmp_path, version: str, store: str, api: str = "", deploy: str = "", runtime: str = "docker", mcp: str = ""
+):
+    return write_spec(
+        tmp_path, _SPEC.format(version=version, api=api, store=store, deploy=deploy, runtime=runtime, mcp=mcp)
+    )
 
 
-def _deploy_context(tmp_path, version: str, store: str, api: str = "", deploy: str = ""):
-    ir = load_and_generate_ir(str(_spec(tmp_path, version, store, api, deploy))).ir
+def _deploy_context(tmp_path, version: str, store: str, api: str = "", deploy: str = "", mcp: str = ""):
+    ir = load_and_generate_ir(str(_spec(tmp_path, version, store, api, deploy, mcp=mcp))).ir
     return build_deploy_context(ir, "app:app", "localhost", "ubuntu", "~/.ssh/deploy")
 
 
@@ -96,6 +101,37 @@ def test_port(tmp_path, version, api, deploy, port):
     context = _deploy_context(tmp_path, version, LOCAL_MONGO, api=api, deploy=deploy)
     assert context.port == port
     assert f"PORT=${{PORT:-{port}}}" in context.app_environment
+
+
+@_VERSIONS
+@pytest.mark.parametrize(
+    ("api", "mcp", "port"),
+    [("", "", None), ("", "mcp: {}", 8001), ("port: 9100", "mcp: {}", 9101), ("port: 9100", "mcp: { port: 9300 }", 9300)],
+    ids=["no-block", "default", "api-port", "mcp-port"],
+)
+def test_mcp_port(tmp_path, version, api, mcp, port):
+    assert _deploy_context(tmp_path, version, LOCAL_MONGO, api=api, mcp=mcp).mcp_port == port
+
+
+@pytest.mark.parametrize(("mcp", "services"), [("", ["app"]), ("mcp: { port: 9300 }", ["app", "mcp"])])
+def test_docker_runs_the_mcp_server_only_for_an_mcp_block(tmp_path, mcp, services):
+    bundle = _bundle(tmp_path, _spec(tmp_path, "0.3", REMOTE_MONGO, api="port: 9100", mcp=mcp))
+    compose = yaml.safe_load((bundle / "docker-compose.yml").read_text())["services"]
+    assert list(compose) == services
+    assert (bundle / "mcp" / "Dockerfile").exists() is bool(mcp)
+    assert ("**mcp**" in (bundle / "README.md").read_text()) is bool(mcp)
+
+
+def test_docker_mcp_service_reaches_the_api_and_publishes_its_port(tmp_path):
+    bundle = _bundle(tmp_path, _spec(tmp_path, "0.3", REMOTE_MONGO, api="port: 9100", mcp="mcp: { port: 9300 }"))
+    assert yaml.safe_load((bundle / "docker-compose.yml").read_text())["services"]["mcp"] == {
+        "build": "./mcp",
+        "environment": ["API_URL=${API_URL:-http://app:9100}", "MCP_HOST=0.0.0.0", "MCP_PORT=${MCP_PORT:-9300}"],
+        "ports": ["${MCP_PORT:-9300}:${MCP_PORT:-9300}"],
+        "depends_on": ["app"],
+        "restart": "unless-stopped",
+    }
+    assert "ENV MCP_PORT=9300" in (bundle / "mcp" / "Dockerfile").read_text().splitlines()
 
 
 @_TARGETS

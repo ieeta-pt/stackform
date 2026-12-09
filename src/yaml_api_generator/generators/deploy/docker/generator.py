@@ -44,6 +44,9 @@ class DockerDeployGenerator(DeployGenerator):
             self._render(env, "nginx.conf.jinja", ctx, output_dir / "nginx.conf")
             self._render(env, "Dockerfile.frontend.jinja", ctx, output_dir / "frontend" / "Dockerfile")
 
+        if ctx.mcp_port:
+            self._render(env, "Dockerfile.mcp.jinja", ctx, output_dir / "mcp" / "Dockerfile")
+
         roles_app_tasks = output_dir / "roles" / "app" / "tasks"
         roles_app_tasks.mkdir(parents=True, exist_ok=True)
         self._render(env, "roles/app/tasks/main.yml.jinja", ctx, roles_app_tasks / "main.yml")

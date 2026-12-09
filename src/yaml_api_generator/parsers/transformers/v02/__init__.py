@@ -169,6 +169,7 @@ class V02Transformer:
             default_file_store=default_file_store,
             file_routes=file_routes,
             deploy=self._route.build_deploy(resolved.get("deploy"), api, providers, datastores),
+            mcp=self._route.build_mcp(resolved.get("mcp"), api),
             repositories=repositories,
             providers=providers,
             policies=policies,

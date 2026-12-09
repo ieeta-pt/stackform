@@ -170,6 +170,16 @@ class IRApi:
 
 
 @dataclass(frozen=True)
+class IRMcp:
+    port: int
+
+    @classmethod
+    def for_api(cls, api: IRApi, port: int | None = None) -> "IRMcp":
+        """The MCP server listens next to the API unless the spec names a port."""
+        return cls(port=api.port + 1 if port is None else port)
+
+
+@dataclass(frozen=True)
 class IRSession:
     algorithm: str = "HS256"
     ttl: int | None = None
@@ -611,6 +621,7 @@ class IRDocument:
     datastores: dict[str, IRDatastore] = field(default_factory=dict)
     default_datastore: str = "default"
     deploy: IRDeploy | None = None
+    mcp: IRMcp | None = None
     repositories: dict[str, IRRepository] = field(default_factory=dict)
     policies: dict[str, IRPolicy] = field(default_factory=dict)
     session: IRSession = field(default_factory=IRSession)

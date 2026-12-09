@@ -322,6 +322,13 @@ or `controllers.<name>.routes.<name>`, and `<pagination>` for
 | `deploy.systemd.user` | string | [deploy](../v0.2/Reference/configuration/deploy.md) |
 | `deploy.systemd.restart` | string | [deploy](../v0.2/Reference/configuration/deploy.md) |
 
+### MCP
+
+| Key | Type | Reference |
+| --- | --- | --- |
+| `mcp` | object | [MCP server](./mcp-server.md) |
+| `mcp.port` | integer | [MCP server](./mcp-server.md) |
+
 ## Access values
 
 `access:` may be declared on a controller as the default for its routes or on an

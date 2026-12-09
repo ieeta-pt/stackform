@@ -21,6 +21,7 @@ datastores:
     uri: mongodb://localhost:27017
     database: grammar
     default: true
+mcp: {}
 deploy:
   runtime: docker
 policies:

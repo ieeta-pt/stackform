@@ -226,6 +226,9 @@
     "deploy": {
       "$ref": "yaml-spec-v0.2.schema.json#/$defs/DeployConfig"
     },
+    "mcp": {
+      "$ref": "yaml-spec-v0.2.schema.json#/$defs/McpConfig"
+    },
     "session": {
       "$ref": "yaml-spec-v0.2.schema.json#/$defs/SessionConfig"
     }

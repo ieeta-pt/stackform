@@ -1,5 +1,6 @@
 """Build contexts of deploy services are staged into the generated bundle."""
 import pytest
+import yaml
 
 from yaml_api_generator.generators.deploy.context import DockerDeployContext
 from yaml_api_generator.generators.deploy.docker.generator import DockerDeployGenerator
@@ -156,3 +157,30 @@ def test_build_context_enclosing_spec_or_output_rejected(tmp_path, context):
     with pytest.raises(ValueError, match="must be a subdirectory"):
         _generate(_ctx((("frontend", {"build": {"context": context}}),)), spec_dir, out)
     assert list(out.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    ("fixture", "resource_url"),
+    [("auth-oidc.yaml", False), ("auth-oidc-idp-minimal.yaml", True)],
+    ids=["app-trust", "idp-trust"],
+)
+def test_mcp_resource_url_defaults_to_the_published_port_for_idp_specs(tmp_path, fixture, resource_url):
+    """Inside the container the server binds 0.0.0.0, so an IdP audience must name the host-published URL."""
+    from yaml_api_generator.parsers.yaml_parser import load_and_generate_ir
+    from yaml_api_generator.generators.deploy.context_builder import build_deploy_context
+    from tests.conftest import VALID_DIR
+
+    spec = tmp_path / "spec.yaml"
+    spec.write_text((VALID_DIR / fixture).read_text() + """
+mcp: {}
+deploy:
+  runtime: docker
+  port: 8000
+""")
+    ir = load_and_generate_ir(str(spec)).ir
+    out = tmp_path / "out"
+    DockerDeployGenerator().generate(build_deploy_context(ir, "app:app", "localhost", "ubuntu", "~/.ssh/id_rsa"), out, tmp_path)
+
+    environment = yaml.safe_load((out / "docker-compose.yml").read_text())["services"]["mcp"]["environment"]
+    resource = f"MCP_RESOURCE_URL=${{MCP_RESOURCE_URL:-http://localhost:{ir.api.port + 1}/mcp}}"
+    assert [line for line in environment if line.startswith("MCP_RESOURCE_URL=")] == ([resource] if resource_url else [])
